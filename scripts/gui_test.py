@@ -319,8 +319,18 @@ try:
             ImageGrab.grab(all_screens=True).save(out / "13-cancel-dialog.png")
             cancel = dialog.child_window(auto_id="2", control_type="Button")
             cancel.wait("visible enabled", timeout=15)
+            import ctypes
+            hwnd = dialog.wrapper_object().handle
             cancel.wrapper_object().click_input()
-            dialog.wait_not("visible", timeout=30)
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if not ctypes.windll.user32.IsWindow(hwnd):
+                    break
+                if not ctypes.windll.user32.IsWindowVisible(hwnd):
+                    break
+                time.sleep(0.2)
+            else:
+                raise AssertionError("Native save dialog remained visible after cancellation")
             window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
             assert {p.name: p.read_bytes() for p in out.glob("*.csv")} == before
             print("Native save dialog cancelled; existing test CSV files unchanged", flush=True)
