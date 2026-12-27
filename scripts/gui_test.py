@@ -185,13 +185,34 @@ try:
                      if edit.window_text() in labels]
             assert [edit.window_text() for edit in sorted(edits, key=lambda edit: edit.rectangle().top)] == labels
             for label, value in fields:
-                edit = window.child_window(title=label, control_type="Edit").wrapper_object()
-                edit.click_input()
-                send_keys("^a{BACKSPACE}", pause=0.1)
-                send_keys(value, with_spaces=True, vk_packet=True, pause=0.05)
-                time.sleep(0.3)
-                actual = window.child_window(title=label, control_type="Edit").wrapper_object().get_value()
+                spec = window.child_window(title=label, control_type="Edit")
+                actual = None
+                for attempt in range(1, 4):
+                    edit = spec.wrapper_object()
+                    edit.click_input()
+                    time.sleep(0.2)
+                    edit = spec.wrapper_object()
+                    if not edit.has_keyboard_focus():
+                        edit.set_focus()
+                        time.sleep(0.2)
+                    if not spec.wrapper_object().has_keyboard_focus():
+                        print(f"Inventory focus not acquired: {label}, attempt {attempt}", flush=True)
+                        continue
+                    send_keys("^a{BACKSPACE}", pause=0.1)
+                    send_keys(value, with_spaces=True, vk_packet=True, pause=0.1)
+                    deadline = time.monotonic() + 2
+                    while time.monotonic() < deadline:
+                        actual = spec.wrapper_object().get_value()
+                        if actual == value:
+                            break
+                        time.sleep(0.2)
+                    print(f"Inventory input: {label}, attempt {attempt}, value={actual!r}", flush=True)
+                    if actual == value:
+                        break
                 assert actual == value, f"Inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
+            for label, value in fields:
+                actual = window.child_window(title=label, control_type="Edit").wrapper_object().get_value()
+                assert actual == value, f"Final inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
         def native_cancel():
             window.child_window(title="キャンセル", control_type="Button").wrapper_object().invoke()
             window.child_window(title="キャンセル", control_type="Button").wait_not("visible", timeout=30)
