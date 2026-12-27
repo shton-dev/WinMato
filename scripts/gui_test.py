@@ -1,4 +1,5 @@
 import csv
+from comtypes import COMError
 import json
 import os
 import subprocess
@@ -152,8 +153,8 @@ try:
             print(f"Expanded children: {[(x.friendly_class_name(), x.window_text()) for x in control.descendants()]}", flush=True)
             try:
                 control.select(label)
-            except IndexError:
-                pass
+            except (IndexError, COMError) as exc:
+                print(f"UIA selection failed; using keyboard fallback: {exc!r}", flush=True)
             if combo.wrapper_object().iface_value.CurrentValue == label:
                 return
             index = ["日本語CSV", "PC管理台帳CSV", "詳細CSV（従来形式）"].index(label)
