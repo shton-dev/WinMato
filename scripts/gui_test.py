@@ -279,7 +279,7 @@ try:
                 if mode == "日本語CSV":
                     assert rows[0] == ["分類", "項目名", "対象", "取得値", "単位", "状態"]
                 else:
-                    assert len(rows[0]) > 6, "Detailed CSV missing columns"
+                    assert rows[0] == ["Category", "ItemId", "ItemName", "InstanceId", "Value", "Unit", "Status", "Source", "CollectedAt", "ErrorCode", "ErrorMessage"]
                 print(f"{mode}: {len(rows)-1} data rows, header={rows[0]!r}", flush=True)
                 return
             assert len(rows) == 2 and all(len(row) == 18 for row in rows), "Invalid inventory CSV dimensions"
@@ -289,6 +289,31 @@ try:
         native_check("10-inventory-save-native", native_save_csv)
         native_check("11-japanese-save-native", lambda: native_save_csv("日本語CSV", "11-save-dialog"))
         native_check("12-detail-save-native", lambda: native_save_csv("詳細CSV（従来形式）", "12-save-dialog"))
+        def native_cancel_save():
+            native_mode("日本語CSV")
+            before = {p.name: p.read_bytes() for p in out.glob("*.csv")}
+            native_button("CSV保存")
+            desktop = Desktop(backend="uia")
+            deadline = time.monotonic() + 30
+            dialog = None
+            while time.monotonic() < deadline:
+                candidates = [w for w in desktop.windows(process=app.pid)
+                              if w.element_info.class_name == "#32770" and w.is_visible()]
+                if candidates:
+                    dialog = desktop.window(handle=candidates[0].handle)
+                    break
+                time.sleep(0.5)
+            assert dialog is not None, "Native save dialog not found"
+            dialog.wait("visible enabled", timeout=15)
+            ImageGrab.grab(all_screens=True).save(out / "13-cancel-dialog.png")
+            cancel = dialog.child_window(auto_id="2", control_type="Button")
+            cancel.wait("visible enabled", timeout=15)
+            cancel.wrapper_object().click_input()
+            dialog.wait_not("visible", timeout=30)
+            window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
+            assert {p.name: p.read_bytes() for p in out.glob("*.csv")} == before
+            print("Native save dialog cancelled; existing test CSV files unchanged", flush=True)
+        native_check("13-save-cancel-native", native_cancel_save)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
