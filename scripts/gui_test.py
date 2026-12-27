@@ -221,9 +221,13 @@ try:
         native_check("07-inventory-cancel-native", native_cancel)
         native_check("08-japanese-mode-native", lambda: native_mode("日本語CSV"))
         native_check("09-detail-mode-native", lambda: native_mode("詳細CSV（従来形式）"))
-        def native_save_csv():
-            native_inventory()
-            window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
+        def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog"):
+            if mode == "PC管理台帳CSV":
+                native_inventory()
+                window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
+            else:
+                native_mode(mode)
+                native_button("CSV保存")
             desktop = Desktop(backend="uia")
             deadline = time.monotonic() + 30
             dialog = None
@@ -235,7 +239,7 @@ try:
                     break
                 time.sleep(0.5)
             assert dialog is not None, "Native save dialog not found"
-            ImageGrab.grab(all_screens=True).save(out / "10-save-dialog.png")
+            ImageGrab.grab(all_screens=True).save(out / (screenshot + ".png"))
             dialog = desktop.window(handle=dialog.handle)
             dialog.wait("visible enabled", timeout=30)
             dialog.print_control_identifiers()
@@ -244,8 +248,12 @@ try:
             filename = filename_spec.wrapper_object()
             suggested = filename.get_value()
             print(f"Suggested CSV filename: {suggested!r}", flush=True)
-            expected = f"テスト会社_テスト使用者_{os.environ['COMPUTERNAME']}"
-            assert Path(suggested).stem == expected or suggested == expected, f"Unexpected filename: {suggested!r}"
+            if mode == "PC管理台帳CSV":
+                expected = f"テスト会社_テスト使用者_{os.environ['COMPUTERNAME']}"
+                assert Path(suggested).stem == expected or suggested == expected, f"Unexpected filename: {suggested!r}"
+            else:
+                assert Path(suggested).stem == "WinView-Tool", f"Unexpected filename: {suggested!r}"
+                expected = "japanese" if mode == "日本語CSV" else "detail"
             destination = (out / (expected + ".csv")).resolve()
             assert not destination.exists()
             from pywinauto.keyboard import send_keys
@@ -266,11 +274,21 @@ try:
             assert b"\r\n" in raw, "Missing CRLF"
             with destination.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(csv.reader(stream))
+            if mode != "PC管理台帳CSV":
+                assert len(rows) > 1 and all(len(row) == len(rows[0]) for row in rows), "Invalid CSV dimensions"
+                if mode == "日本語CSV":
+                    assert rows[0] == ["分類", "項目名", "対象", "取得値", "単位", "状態"]
+                else:
+                    assert len(rows[0]) > 6, "Detailed CSV missing columns"
+                print(f"{mode}: {len(rows)-1} data rows, header={rows[0]!r}", flush=True)
+                return
             assert len(rows) == 2 and all(len(row) == 18 for row in rows), "Invalid inventory CSV dimensions"
             assert rows[0][:7] == ["管理番号", "拠点", "会社名", "使用者", "所属部署", "設置場所", "PC名"]
             assert rows[1][:7] == ["TEST-001", "本社", "テスト会社", "テスト使用者", "総務部", "事務室", os.environ["COMPUTERNAME"]]
             print("Inventory CSV filename, encoding, dimensions and input values verified", flush=True)
         native_check("10-inventory-save-native", native_save_csv)
+        native_check("11-japanese-save-native", lambda: native_save_csv("日本語CSV", "11-save-dialog"))
+        native_check("12-detail-save-native", lambda: native_save_csv("詳細CSV（従来形式）", "12-save-dialog"))
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
