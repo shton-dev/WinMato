@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import subprocess
@@ -199,7 +200,48 @@ try:
         native_check("07-inventory-cancel-native", native_cancel)
         native_check("08-japanese-mode-native", lambda: native_mode("日本語CSV"))
         native_check("09-detail-mode-native", lambda: native_mode("詳細CSV（従来形式）"))
-        raise RuntimeError("Native inventory smoke tests completed; CSV file save and field order remain untested")
+        def native_save_csv():
+            native_inventory()
+            window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
+            desktop = Desktop(backend="uia")
+            deadline = time.monotonic() + 30
+            dialog = None
+            while time.monotonic() < deadline:
+                candidates = [w for w in desktop.windows(process=app.pid)
+                              if w.element_info.class_name == "#32770" and w.is_visible()]
+                if candidates:
+                    dialog = candidates[0]
+                    break
+                time.sleep(0.5)
+            assert dialog is not None, "Native save dialog not found"
+            ImageGrab.grab(all_screens=True).save(out / "10-save-dialog.png")
+            filename = dialog.child_window(auto_id="1001", control_type="Edit").wrapper_object()
+            suggested = filename.get_value()
+            print(f"Suggested CSV filename: {suggested!r}", flush=True)
+            expected = f"テスト会社_テスト使用者_{os.environ['COMPUTERNAME']}"
+            assert Path(suggested).stem == expected or suggested == expected, f"Unexpected filename: {suggested!r}"
+            destination = (out / (expected + ".csv")).resolve()
+            assert not destination.exists()
+            filename.set_edit_text(str(destination))
+            assert filename.get_value() == str(destination)
+            dialog.child_window(auto_id="1", control_type="Button").wrapper_object().click_input()
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not destination.exists():
+                time.sleep(0.5)
+            assert destination.exists(), "CSV file was not saved"
+            window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
+            raw = destination.read_bytes()
+            assert raw.startswith(b"\xef\xbb\xbf"), "Missing UTF-8 BOM"
+            assert b"\r\n" in raw, "Missing CRLF"
+            with destination.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.reader(stream))
+            assert len(rows) == 2 and all(len(row) == 18 for row in rows), "Invalid inventory CSV dimensions"
+            assert rows[0][:7] == ["管理番号", "拠点", "会社名", "使用者", "所属部署", "設置場所", "PC名"]
+            assert rows[1][:7] == ["TEST-001", "本社", "テスト会社", "テスト使用者", "総務部", "事務室", os.environ["COMPUTERNAME"]]
+            print("Inventory CSV filename, encoding, dimensions and input values verified", flush=True)
+        native_check("10-inventory-save-native", native_save_csv)
+        # Native suite is complete; do not enter the unavailable CDP backend.
+        raise SystemExit(0)
     with sync_playwright() as p:
         browser = p.chromium.connect_over_cdp("http://127.0.0.1:9222", timeout=15000)
         page = browser.contexts[0].pages[0]
