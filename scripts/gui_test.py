@@ -140,6 +140,8 @@ try:
             combo.wait("enabled", timeout=30)
             control = combo.wrapper_object()
             from pywinauto.keyboard import send_keys
+            if control.iface_value.CurrentValue == label:
+                return
             window.set_focus()
             rect = control.rectangle()
             print(f"CSV mode bounds: {rect}; offscreen: {control.element_info.element.CurrentIsOffscreen}", flush=True)
@@ -155,11 +157,19 @@ try:
             if combo.wrapper_object().iface_value.CurrentValue == label:
                 return
             index = ["日本語CSV", "PC管理台帳CSV", "詳細CSV（従来形式）"].index(label)
-            send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=0.2)
-            time.sleep(0.5)
-            control = combo.wrapper_object()
-            selected = control.iface_value.CurrentValue
-            assert selected == label, f"CSV mode mismatch: expected {label}, got {selected}"
+            for attempt in range(1, 4):
+                control = combo.wrapper_object()
+                control.set_focus()
+                if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
+                    control.iface_expand_collapse.Expand()
+                time.sleep(0.3)
+                send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=0.2)
+                time.sleep(0.5)
+                selected = combo.wrapper_object().iface_value.CurrentValue
+                print(f"CSV mode attempt {attempt}: {selected!r}", flush=True)
+                if selected == label:
+                    return
+            raise AssertionError(f"CSV mode mismatch: expected {label}, got {selected}")
         def native_inventory():
             native_mode("PC管理台帳CSV")
             deadline = time.monotonic() + 30
