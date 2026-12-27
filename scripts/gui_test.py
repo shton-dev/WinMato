@@ -236,16 +236,26 @@ try:
                 time.sleep(0.5)
             assert dialog is not None, "Native save dialog not found"
             ImageGrab.grab(all_screens=True).save(out / "10-save-dialog.png")
-            filename = dialog.child_window(auto_id="1001", control_type="Edit").wrapper_object()
+            dialog = desktop.window(handle=dialog.handle)
+            dialog.wait("visible enabled", timeout=30)
+            dialog.print_control_identifiers()
+            filename_spec = dialog.child_window(auto_id="1001", control_type="Edit")
+            filename_spec.wait("visible enabled", timeout=15)
+            filename = filename_spec.wrapper_object()
             suggested = filename.get_value()
             print(f"Suggested CSV filename: {suggested!r}", flush=True)
             expected = f"テスト会社_テスト使用者_{os.environ['COMPUTERNAME']}"
             assert Path(suggested).stem == expected or suggested == expected, f"Unexpected filename: {suggested!r}"
             destination = (out / (expected + ".csv")).resolve()
             assert not destination.exists()
-            filename.set_edit_text(str(destination))
-            assert filename.get_value() == str(destination)
-            dialog.child_window(auto_id="1", control_type="Button").wrapper_object().click_input()
+            from pywinauto.keyboard import send_keys
+            filename.click_input()
+            send_keys("^a{BACKSPACE}", pause=0.1)
+            send_keys(str(destination), with_spaces=True, vk_packet=True, pause=0.05)
+            assert filename_spec.wrapper_object().get_value() == str(destination)
+            save = dialog.child_window(auto_id="1", control_type="Button")
+            save.wait("visible enabled", timeout=15)
+            save.wrapper_object().click_input()
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline and not destination.exists():
                 time.sleep(0.5)
