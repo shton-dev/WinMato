@@ -178,10 +178,19 @@ try:
             window.child_window(title="キャンセル", control_type="Button").wait("visible", timeout=30)
             fields = [("管理番号", "TEST-001"), ("会社名", "テスト会社"), ("拠点", "本社"),
                       ("所属部署", "総務部"), ("使用者", "テスト使用者"), ("設置場所", "事務室")]
+            from pywinauto.keyboard import send_keys
+            labels = [label for label, _ in fields]
+            edits = [edit for edit in window.descendants(control_type="Edit")
+                     if edit.window_text() in labels]
+            assert [edit.window_text() for edit in sorted(edits, key=lambda edit: edit.rectangle().top)] == labels
             for label, value in fields:
                 edit = window.child_window(title=label, control_type="Edit").wrapper_object()
-                edit.set_edit_text(value)
-                assert edit.get_value() == value, f"Inventory value mismatch: {label}"
+                edit.click_input()
+                send_keys("^a{BACKSPACE}", pause=0.1)
+                send_keys(value, with_spaces=True, vk_packet=True, pause=0.05)
+                time.sleep(0.3)
+                actual = window.child_window(title=label, control_type="Edit").wrapper_object().get_value()
+                assert actual == value, f"Inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
         def native_cancel():
             window.child_window(title="キャンセル", control_type="Button").wrapper_object().invoke()
             window.child_window(title="キャンセル", control_type="Button").wait_not("visible", timeout=30)
