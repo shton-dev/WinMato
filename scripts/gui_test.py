@@ -240,7 +240,7 @@ try:
         native_check("07-inventory-cancel-native", native_cancel)
         native_check("08-japanese-mode-native", lambda: native_mode("日本語CSV"))
         native_check("09-detail-mode-native", lambda: native_mode("詳細CSV（従来形式）"))
-        def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog", output_name=None):
+        def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog", output_name=None, *, mode_preselected=False, output_dir=None):
             global sensitive_stage
             if sensitive_phase:
                 sensitive_stage = "CSV mode lookup"
@@ -248,7 +248,8 @@ try:
                 native_inventory()
                 window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
             else:
-                native_mode(mode)
+                if not mode_preselected:
+                    native_mode(mode)
                 if sensitive_phase:
                     sensitive_stage = "CSV export button"
                 native_button("CSV保存")
@@ -284,7 +285,7 @@ try:
             else:
                 assert Path(suggested).stem == "WinView-Tool", f"Unexpected filename: {suggested!r}"
                 expected = "japanese" if mode == "日本語CSV" else "detail"
-            destination = (out / ((output_name or expected) + ".csv")).resolve()
+            destination = ((output_dir or out) / ((output_name or expected) + ".csv")).resolve()
             assert not destination.exists()
             from pywinauto.keyboard import send_keys
             filename.click_input()
@@ -540,22 +541,27 @@ try:
             native_collect("Network")
             # Keep Network selected: changing tabs would revoke permission.
             ids = {"ipv4_address", "ipv6_address"}
-            try:
-                native_save_csv("詳細CSV（従来形式）", "20-permitted-save-dialog", "permissions-opt-in")
-                with (out / "permissions-opt-in.csv").open(encoding="utf-8-sig", newline="") as stream:
+            from tempfile import TemporaryDirectory
+            with TemporaryDirectory(prefix="winview-permission-") as temporary:
+                private_dir = Path(temporary)
+                native_save_csv("詳細CSV（従来形式）", "20-permitted-save-dialog", "permissions-opt-in",
+                                mode_preselected=True, output_dir=private_dir)
+                sensitive_stage = "permitted CSV contents"
+                with (private_dir / "permissions-opt-in.csv").open(encoding="utf-8-sig", newline="") as stream:
                     rows = list(csv.DictReader(stream))
                 assert any(row["ItemId"] in ids and row["Status"] == "success" and row["Value"] for row in rows), "No permitted address collected"
-            finally:
-                (out / "permissions-opt-in.csv").unlink(missing_ok=True)
-                (out / "20-permitted-save-dialog.png").unlink(missing_ok=True)
             sensitive_stage = "permission revocation"
             spec.wrapper_object().toggle()
             assert spec.wrapper_object().get_toggle_state() == 0
-            native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked")
-            with (out / "permissions-revoked.csv").open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(csv.DictReader(stream))
-            assert any(row["Category"] == "network" for row in rows)
-            assert not ({row["ItemId"] for row in rows} & ids), "Revoked address remained in CSV"
+            with TemporaryDirectory(prefix="winview-revocation-") as temporary:
+                private_dir = Path(temporary)
+                native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked",
+                                mode_preselected=True, output_dir=private_dir)
+                sensitive_stage = "revoked CSV contents"
+                with (private_dir / "permissions-revoked.csv").open(encoding="utf-8-sig", newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+                assert any(row["Category"] == "network" for row in rows)
+                assert not ({row["ItemId"] for row in rows} & ids), "Revoked address remained in CSV"
             print("Permitted addresses collected and excluded after revocation without recollection", flush=True)
             sensitive_phase = False
         native_check("20-permission-revocation-native", native_permission_revocation_csv)
