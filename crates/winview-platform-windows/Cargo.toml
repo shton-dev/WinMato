@@ -22,4 +22,4 @@ windows = { version = "0.61", features = [
   "Win32_Networking_WinSock"
 ] }
 serde = { version = "1", features = ["derive"] }
-wmi = "0.18.4"
+wmi = { version = "0.18.4", default-features = false }
