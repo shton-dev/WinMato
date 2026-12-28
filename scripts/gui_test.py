@@ -480,6 +480,33 @@ try:
             assert not ({row["ItemId"] for row in rows} & sensitive_ids), "Full exported unapproved sensitive items"
             print("Full detailed CSV excludes all sixteen sensitive item IDs", flush=True)
         native_check("19-permissions-full-native", native_permissions_full)
+        def native_permission_revocation_csv():
+            native_permissions_default()
+            spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
+            spec.wait("enabled", timeout=15)
+            spec.wrapper_object().toggle()
+            assert spec.wrapper_object().get_toggle_state() == 1
+            native_collect("Network")
+            native_mode("詳細CSV（従来形式）")
+            # Keep Network selected: changing tabs would revoke permission.
+            ids = {"ipv4_address", "ipv6_address"}
+            try:
+                native_save_csv("詳細CSV（従来形式）", "20-permitted-save-dialog", "permissions-opt-in")
+                with (out / "permissions-opt-in.csv").open(encoding="utf-8-sig", newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+                assert any(row["ItemId"] in ids and row["Status"] == "success" and row["Value"] for row in rows), "No permitted address collected"
+            finally:
+                (out / "permissions-opt-in.csv").unlink(missing_ok=True)
+                (out / "20-permitted-save-dialog.png").unlink(missing_ok=True)
+            spec.wrapper_object().toggle()
+            assert spec.wrapper_object().get_toggle_state() == 0
+            native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked")
+            with (out / "permissions-revoked.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            assert any(row["Category"] == "network" for row in rows)
+            assert not ({row["ItemId"] for row in rows} & ids), "Revoked address remained in CSV"
+            print("Permitted addresses collected and excluded after revocation without recollection", flush=True)
+        native_check("20-permission-revocation-native", native_permission_revocation_csv)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
