@@ -13,7 +13,7 @@ from pywinauto.findwindows import ElementNotFoundError
 from pywinauto.controls.hwndwrapper import InvalidWindowHandle
 from PIL import ImageGrab
 
-out = Path("gui-test-results")
+out = Path(os.environ.get("WINVIEW_GUI_RESULTS", "gui-test-results"))
 out.mkdir(exist_ok=True)
 results = []
 sensitive_phase = False
@@ -25,7 +25,35 @@ env = os.environ.copy()
 env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"
 env["WEBVIEW2_USER_DATA_FOLDER"] = str((out.parent / "gui-webview-profile").resolve())
 log = (out / "application.log").open("wb")
-app = subprocess.Popen(["target/release/winview-app.exe"], env=env, stdout=log, stderr=subprocess.STDOUT)
+packaged_pid = os.environ.get("WINVIEW_GUI_PACKAGED_PID")
+if packaged_pid:
+    import psutil
+
+    class PackagedProcess:
+        def __init__(self, pid):
+            self.pid = pid
+            self.process = psutil.Process(pid)
+
+        def poll(self):
+            return None if self.process.is_running() else 0
+
+        def terminate(self):
+            if self.process.is_running():
+                self.process.terminate()
+
+        def kill(self):
+            if self.process.is_running():
+                self.process.kill()
+
+        def wait(self, timeout=None):
+            try:
+                return self.process.wait(timeout=timeout)
+            except psutil.TimeoutExpired:
+                raise subprocess.TimeoutExpired("packaged application", timeout) from None
+
+    app = PackagedProcess(int(packaged_pid))
+else:
+    app = subprocess.Popen(["target/release/winview-app.exe"], env=env, stdout=log, stderr=subprocess.STDOUT)
 page = None
 
 def check(name, action):
@@ -71,7 +99,7 @@ def cancel():
 
 try:
     last_error = None
-    for _ in range(15):
+    for _ in range(0 if packaged_pid else 15):
         try:
             with opener.open("http://127.0.0.1:9222/json/version", timeout=2):
                 break
