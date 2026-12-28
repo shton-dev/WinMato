@@ -207,7 +207,11 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
 }
 
 async function waitForPermissionUpdates(): Promise<void> {
-  await permissionUpdates;
+  let pending: Promise<void>;
+  do {
+    pending = permissionUpdates;
+    await pending;
+  } while (pending !== permissionUpdates);
   if (permissionSyncFailed) throw new Error("取得許可を同期できません。アプリを再起動してください。");
 }
 const resultsByCategory = new Map<string, CollectedItem[]>();
@@ -434,7 +438,7 @@ async function exportResults(): Promise<void> {
     }
     await waitForPermissionUpdates();
     const savedPath = await invoke<string | null>("export_csv", {
-      items: allItems,
+      keys: allItems.map(item => [item.category_id, item.item_id, item.instance_id]),
       mode: csvMode.value,
       inventoryFields,
       networkPermissions: [...grantedPermissions().keys()],
