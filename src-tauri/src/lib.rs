@@ -4,7 +4,7 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex, TryLockError},
 };
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use winview_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
 use winview_core::{
     CategoryId, CollectedItem, CollectionLevel, CollectionSession, Collector, InstanceId, ItemId,
@@ -126,11 +126,62 @@ impl SessionState {
     }
 }
 
+const GROUP_LABELS: [&str; 8] = [
+    "このPCのIPv4・IPv6",
+    "DNSサーバー",
+    "ゲートウェイ",
+    "DHCPサーバー（IPv4）",
+    "ルート宛先・次ホップ",
+    "プロキシ接続先・除外先・PAC URL",
+    "NICのGUID",
+    "MACアドレス",
+];
+
 #[tauri::command]
-fn set_network_permission(group: String, enabled: bool) -> Result<(), String> {
+async fn set_network_permission(
+    window: tauri::WebviewWindow,
+    group: String,
+    enabled: bool,
+) -> Result<bool, String> {
     let index = group_index(&group).ok_or("不明な取得許可です")?;
-    session_guard()?.set_permission(index, enabled);
-    Ok(())
+    if !enabled {
+        session_guard()?.set_permission(index, false);
+        return Ok(false);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = operation_guard()?;
+        let revision = {
+            let session = session_guard()?;
+            if session.enabled[index] {
+                return Ok(true);
+            }
+            session.revisions[index]
+        };
+        // 許可の内容はWebViewから受け取らず、Rustが固定文言で確認する。
+        let approved = window
+            .dialog()
+            .message(format!(
+                "{}を取得し、選択したCSVに保存できるようにしますか？\n許可はNetworkタブを離れるまで有効です。",
+                GROUP_LABELS[index]
+            ))
+            .title("WinView Tool - 取得許可")
+            .parent(&window)
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                "許可する".into(),
+                "許可しない".into(),
+            ))
+            .blocking_show();
+        let mut session = session_guard()?;
+        if approved && session.revisions[index] == revision {
+            session.set_permission(index, true);
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn requested_items_for_category(
