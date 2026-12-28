@@ -116,6 +116,21 @@ jobs:
             if (-not $installed) { throw 'Package not installed' }
             $installed | Select-Object Name, Version, Architecture, Status | Format-List
             if ((Get-FileHash (Join-Path $installed.InstallLocation 'winview-app.exe')).Hash -ne (Get-FileHash 'target/release/winview-app.exe').Hash) { throw 'Installed executable mismatch' }
+            $aumid = "$($installed.PackageFamilyName)!WinView"
+            $exePath = Join-Path $installed.InstallLocation 'winview-app.exe'
+            Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
+            $deadline = (Get-Date).AddSeconds(60)
+            $app = $null
+            do {
+              Start-Sleep -Seconds 1
+              $app = Get-Process -Name 'winview-app' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinView Tool' } |
+                Select-Object -First 1
+            } until ($app -or (Get-Date) -ge $deadline)
+            if (-not $app) { throw 'Packaged application window not found' }
+            Write-Host 'Packaged application window verified'
+            $app.CloseMainWindow() | Out-Null
+            if (-not $app.WaitForExit(10000)) { throw 'Packaged application did not close' }
           } finally {
             try {
               Get-AppxPackage -Name 'WinViewTool.Development' | Remove-AppxPackage -ErrorAction Stop
