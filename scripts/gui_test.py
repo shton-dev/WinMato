@@ -335,6 +335,52 @@ try:
             assert {p.name: p.read_bytes() for p in out.glob("*.csv")} == before
             print("Native save dialog cancelled; existing test CSV files unchanged", flush=True)
         native_check("13-save-cancel-native", native_cancel_save)
+        def native_no_overwrite():
+            native_mode("日本語CSV")
+            destination = (out / "overwrite-probe.csv").resolve()
+            with destination.open("xb") as stream:
+                stream.write(b"WINVIEW-OVERWRITE-PROBE")
+            before = destination.read_bytes()
+            native_button("CSV保存")
+            desktop = Desktop(backend="uia")
+            deadline = time.monotonic() + 30
+            dialog = None
+            while time.monotonic() < deadline:
+                candidates = [w for w in desktop.windows(process=app.pid)
+                              if w.element_info.class_name == "#32770" and w.is_visible()]
+                if candidates:
+                    dialog = desktop.window(handle=candidates[0].handle)
+                    break
+                time.sleep(0.5)
+            assert dialog is not None, "Native save dialog not found"
+            dialog.wait("visible enabled", timeout=15)
+            filename = dialog.child_window(auto_id="1001", control_type="Edit")
+            filename.wait("visible enabled", timeout=15)
+            from pywinauto.keyboard import send_keys
+            filename.wrapper_object().click_input()
+            send_keys("^a{BACKSPACE}", pause=0.1)
+            send_keys(str(destination), with_spaces=True, vk_packet=True, pause=0.05)
+            assert filename.wrapper_object().get_value() == str(destination)
+            dialog.child_window(auto_id="1", control_type="Button").wrapper_object().click_input()
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                prompts = [w for w in desktop.windows(process=app.pid)
+                           if w.is_visible() and w.window_text() == "Confirm Save As"]
+                if prompts:
+                    prompt = desktop.window(handle=prompts[0].handle)
+                    ImageGrab.grab(all_screens=True).save(out / "14-overwrite-confirm.png")
+                    prompt.child_window(title="Yes", control_type="Button").wrapper_object().click_input()
+                    break
+                time.sleep(0.5)
+            else:
+                raise AssertionError("Overwrite confirmation dialog not detected")
+            window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
+            assert destination.read_bytes() == before, "Existing CSV was modified"
+            statuses = [w.window_text() for w in window.descendants()
+                        if "既存ファイルは上書きしません" in w.window_text()]
+            assert statuses, "Application did not report overwrite rejection"
+            print("Existing test CSV preserved after overwrite confirmation", flush=True)
+        native_check("14-no-overwrite-native", native_no_overwrite)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
