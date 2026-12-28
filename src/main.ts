@@ -193,9 +193,19 @@ let permissionUpdates = Promise.resolve();
 let permissionSyncFailed = false;
 
 function queuePermissionUpdate(group: string, enabled: boolean): void {
+  const revision = revisions.get(group) ?? 0;
   permissionUpdates = permissionUpdates.then(async () => {
     try {
-      await invoke("set_network_permission", { group, enabled });
+      // A request invalidated before the native prompt must not grant permission.
+      if (enabled && (revisions.get(group) ?? 0) !== revision) return;
+      const approved = await invoke<boolean>("set_network_permission", { group, enabled });
+      if (enabled && !approved && (revisions.get(group) ?? 0) === revision) {
+        const input = permissionInputs.find(input => input.value === group);
+        if (input) {
+          revokePermission(input);
+          renderResults();
+        }
+      }
     } catch {
       permissionSyncFailed = true;
       if (status) {
