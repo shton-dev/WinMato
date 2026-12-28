@@ -69,3 +69,25 @@ jobs:
     needs: check
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex')
     uses: ./.github/workflows/gui-tests.yml
+
+  msix:
+    needs: check
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: WinView-Tool-windows-x64
+          path: target/release
+      - name: 開発検証用MSIXを生成
+        shell: powershell
+        run: ./scripts/build-msix.ps1
+      - name: 未署名MSIXを保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinView-Tool-msix-development-unsigned
+          path: target/msix/WinView-Tool.msix
+          if-no-files-found: error
+          retention-days: 14
