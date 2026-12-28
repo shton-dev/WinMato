@@ -74,7 +74,7 @@ jobs:
     needs: check
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex')
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -91,7 +91,18 @@ jobs:
           path: target/msix/WinView-Tool.msix
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install GUI test client
+        run: python -m pip install playwright==1.51.0 pillow==11.2.1 pywinauto==0.6.9 psutil==7.0.0
+      - name: 更新検証用MSIXを生成
+        shell: powershell
+        run: ./scripts/build-msix.ps1 -TestUpgrade -Output target/msix/WinView-Tool-upgrade.msix
       - name: 一時証明書で署名・インストール検証
+        env:
+          PYTHONUTF8: '1'
+          PYTHONIOENCODING: utf-8
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -129,8 +140,44 @@ jobs:
             } until ($app -or (Get-Date) -ge $deadline)
             if (-not $app) { throw 'Packaged application window not found' }
             Write-Host 'Packaged application window verified'
+            $env:WINVIEW_GUI_PACKAGED_PID = [string]$app.Id
+            $env:WINVIEW_GUI_RESULTS = 'msix-gui-test-results'
+            try {
+              python scripts/gui_test.py
+              if ($LASTEXITCODE -ne 0) { throw 'Packaged GUI tests failed' }
+              $results = Get-Content msix-gui-test-results/results.json -Raw | ConvertFrom-Json
+              if (@($results | Where-Object { $_.status -eq 'pass' }).Count -ne 20 -or @($results | Where-Object { $_.status -ne 'pass' }).Count -ne 0) { throw 'Packaged GUI suite incomplete' }
+            } finally {
+              Remove-Item Env:WINVIEW_GUI_PACKAGED_PID -ErrorAction SilentlyContinue
+              Remove-Item Env:WINVIEW_GUI_RESULTS -ErrorAction SilentlyContinue
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction Stop }
+            }
+            $upgrade = (Resolve-Path 'target/msix/WinView-Tool-upgrade.msix').Path
+            & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $upgrade
+            if ($LASTEXITCODE -ne 0) { throw 'Upgrade signing failed' }
+            & $sign.FullName verify /pa $upgrade
+            if ($LASTEXITCODE -ne 0) { throw 'Upgrade signature verification failed' }
+            $oldVersion = [version]$installed.Version
+            $expected = [version]::new($oldVersion.Major, $oldVersion.Minor, ($oldVersion.Build + 1), 0)
+            Add-AppxPackage -Path $upgrade -ErrorAction Stop
+            $updated = Get-AppxPackage -Name 'WinViewTool.Development'
+            if (-not $updated -or [version]$updated.Version -ne $expected -or $updated.PackageFamilyName -ne $installed.PackageFamilyName -or $updated.Publisher -ne $installed.Publisher -or $updated.Architecture -ne $installed.Architecture) { throw 'Package upgrade identity or version mismatch' }
+            if ((Get-FileHash (Join-Path $updated.InstallLocation 'winview-app.exe')).Hash -ne (Get-FileHash 'target/release/winview-app.exe').Hash) { throw 'Updated executable mismatch' }
+            Write-Host "Package upgraded from $oldVersion to $($updated.Version)"
+            $exePath = Join-Path $updated.InstallLocation 'winview-app.exe'
+            Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
+            $deadline = (Get-Date).AddSeconds(60)
+            $app = $null
+            do {
+              Start-Sleep -Seconds 1
+              $app = Get-Process -Name 'winview-app' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinView Tool' } |
+                Select-Object -First 1
+            } until ($app -or (Get-Date) -ge $deadline)
+            if (-not $app) { throw 'Updated application window not found' }
             $app.CloseMainWindow() | Out-Null
-            if (-not $app.WaitForExit(10000)) { throw 'Packaged application did not close' }
+            if (-not $app.WaitForExit(10000)) { throw 'Updated application did not close' }
+            Write-Host 'Updated application window verified'
           } finally {
             try {
               Get-AppxPackage -Name 'WinViewTool.Development' | Remove-AppxPackage -ErrorAction Stop
@@ -139,5 +186,14 @@ jobs:
               Remove-Item "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
               Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
               Remove-Item $cer -ErrorAction SilentlyContinue
+              if ((Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)") -or (Test-Path "Cert:\CurrentUser\My\$($cert.Thumbprint)") -or (Test-Path $cer)) { throw 'Temporary certificate cleanup failed' }
             }
           }
+      - name: Upload packaged GUI summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinView-MSIX-GUI-summary
+          path: msix-gui-test-results/results.json
+          if-no-files-found: warn
+          retention-days: 14
