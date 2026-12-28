@@ -16,6 +16,7 @@ from PIL import ImageGrab
 out = Path("gui-test-results")
 out.mkdir(exist_ok=True)
 results = []
+sensitive_phase = False
 # Local CDP requests must not use runner HTTP proxies.
 os.environ["NO_PROXY"] = ",".join(filter(None, [os.environ.get("NO_PROXY"), "127.0.0.1", "localhost"]))
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -86,6 +87,8 @@ try:
         time.sleep(1)
         print(f"Window bounds: {window.rectangle()}; desktop: {ImageGrab.grab().size}", flush=True)
         def native_capture(name):
+            if sensitive_phase:
+                return
             rect = window.rectangle()
             ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom), all_screens=True).save(out / (name + ".png"))
         def native_check(name, action):
@@ -95,6 +98,8 @@ try:
                 results.append({"test": name, "status": "pass", "backend": "uia"})
             except Exception as exc:
                 results.append({"test": name, "status": "fail", "backend": "uia", "error": str(exc)})
+                if sensitive_phase:
+                    raise RuntimeError("Sensitive permission test failed; diagnostics suppressed") from None
                 native_capture(name + "-failed")
                 import contextlib
                 with (out / (name + "-controls.txt")).open("w", encoding="utf-8") as stream:
@@ -250,10 +255,12 @@ try:
                     break
                 time.sleep(0.5)
             assert dialog is not None, "Native save dialog not found"
-            ImageGrab.grab(all_screens=True).save(out / (screenshot + ".png"))
+            if not sensitive_phase:
+                ImageGrab.grab(all_screens=True).save(out / (screenshot + ".png"))
             dialog = desktop.window(handle=dialog.handle)
             dialog.wait("visible enabled", timeout=30)
-            dialog.print_control_identifiers()
+            if not sensitive_phase:
+                dialog.print_control_identifiers()
             filename_spec = dialog.child_window(auto_id="1001", control_type="Edit")
             filename_spec.wait("visible enabled", timeout=15)
             filename = filename_spec.wrapper_object()
@@ -481,13 +488,15 @@ try:
             print("Full detailed CSV excludes all sixteen sensitive item IDs", flush=True)
         native_check("19-permissions-full-native", native_permissions_full)
         def native_permission_revocation_csv():
+            global sensitive_phase
+            native_mode("詳細CSV（従来形式）")
             native_permissions_default()
+            sensitive_phase = True
             spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
             spec.wait("enabled", timeout=15)
             spec.wrapper_object().toggle()
             assert spec.wrapper_object().get_toggle_state() == 1
             native_collect("Network")
-            native_mode("詳細CSV（従来形式）")
             # Keep Network selected: changing tabs would revoke permission.
             ids = {"ipv4_address", "ipv6_address"}
             try:
@@ -506,6 +515,7 @@ try:
             assert any(row["Category"] == "network" for row in rows)
             assert not ({row["ItemId"] for row in rows} & ids), "Revoked address remained in CSV"
             print("Permitted addresses collected and excluded after revocation without recollection", flush=True)
+            sensitive_phase = False
         native_check("20-permission-revocation-native", native_permission_revocation_csv)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
@@ -520,8 +530,11 @@ try:
         check("06-inventory-cancel", cancel)
         check("07-japanese-mode", lambda: page.locator("#csv-mode").select_option("japanese"))
         check("08-detail-mode", lambda: page.locator("#csv-mode").select_option("detail"))
+        raise RuntimeError("CDP backend does not yet cover the complete native CSV suite")
 except Exception as exc:
     results.append({"test": "suite", "status": "fail", "error": str(exc)})
+    if sensitive_phase:
+        raise RuntimeError("Sensitive test failed; desktop and network diagnostics suppressed") from None
     with (out / "diagnostics.txt").open("w", encoding="utf-8") as diagnostic:
         diagnostic.write(f"Application PID: {app.pid}; exit: {app.poll()}\n")
         for command in [["tasklist", "/FI", "IMAGENAME eq msedgewebview2.exe"], ["netstat", "-ano"]]:
@@ -532,8 +545,8 @@ except Exception as exc:
             else:
                 print("\n".join(line for line in result.stdout.splitlines() if ":9222" in line), flush=True)
     try:
-        from PIL import ImageGrab
-        ImageGrab.grab(all_screens=True).save(out / "desktop-failed.png")
+        if not sensitive_phase:
+            ImageGrab.grab(all_screens=True).save(out / "desktop-failed.png")
     except Exception as capture_error:
         results.append({"test": "desktop-capture", "status": "fail", "error": str(capture_error)})
     raise
