@@ -453,6 +453,33 @@ try:
             assert not ({row["ItemId"] for row in rows} & sensitive_ids), "Unapproved sensitive item exported"
             print("Default detailed CSV excludes all sixteen sensitive item IDs", flush=True)
         native_check("18-permissions-csv-native", native_permissions_csv)
+        def native_permissions_full():
+            native_permissions_default()
+            level = window.child_window(auto_id="collection-level", control_type="ComboBox")
+            level.wait("enabled", timeout=15)
+            control = level.wrapper_object()
+            from pywinauto.keyboard import send_keys
+            control.set_focus()
+            if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
+                control.iface_expand_collapse.Expand()
+            send_keys("{END}{ENTER}", pause=0.2)
+            assert level.wrapper_object().iface_value.CurrentValue == "Full"
+            native_collect("Network")
+            native_permissions_default()
+            window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
+            native_save_csv("詳細CSV（従来形式）", "19-full-save-dialog", "permissions-full")
+            with (out / "permissions-full.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            sensitive_ids = {"ipv4_address", "ipv6_address", "dns_server_address",
+                             "ipv4_gateway", "ipv6_gateway", "gateway_address",
+                             "dhcp_server_ipv4", "route_destination", "route_next_hop",
+                             "proxy_winhttp_server", "proxy_winhttp_bypass",
+                             "proxy_user_server", "proxy_user_bypass", "proxy_pac_url",
+                             "network_adapter_guid", "network_adapter_mac"}
+            assert any(row["Category"] == "network" for row in rows), "No network results in Full CSV"
+            assert not ({row["ItemId"] for row in rows} & sensitive_ids), "Full exported unapproved sensitive items"
+            print("Full detailed CSV excludes all sixteen sensitive item IDs", flush=True)
+        native_check("19-permissions-full-native", native_permissions_full)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
