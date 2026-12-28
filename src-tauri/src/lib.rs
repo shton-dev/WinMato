@@ -121,9 +121,8 @@ impl SessionState {
     }
 
     fn still_allowed(&self, item: &CollectedItem, revisions: &[u64; 8]) -> bool {
-        item_group_index(item).is_none_or(|index| {
-            self.enabled[index] && self.revisions[index] == revisions[index]
-        })
+        item_group_index(item)
+            .is_none_or(|index| self.enabled[index] && self.revisions[index] == revisions[index])
     }
 }
 
@@ -283,9 +282,7 @@ fn resolve_export_items(
     let mut seen = std::collections::BTreeSet::new();
     let mut resolved = Vec::with_capacity(keys.len());
     for key in keys {
-        let original = index
-            .get(&key)
-            .ok_or("取得済みのCSV項目が見つかりません")?;
+        let original = index.get(&key).ok_or("取得済みのCSV項目が見つかりません")?;
         if !seen.insert(key) {
             return Err("CSV保存対象が重複しています".into());
         }
