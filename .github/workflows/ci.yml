@@ -91,3 +91,38 @@ jobs:
           path: target/msix/WinView-Tool.msix
           if-no-files-found: error
           retention-days: 14
+      - name: 一時証明書で署名・インストール検証
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = (Resolve-Path 'target/msix/WinView-Tool.msix').Path
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $sign = Get-ChildItem $sdk -Filter SignTool.exe -Recurse -File |
+            Where-Object { $_.Directory.Name -eq 'x64' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (-not $sign) { throw 'SignTool not found' }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=WinViewTool Development' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(1)
+          $cer = Join-Path $env:RUNNER_TEMP 'winview-development.cer'
+          try {
+            Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+            Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+            & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $package
+            if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
+            & $sign.FullName verify /pa $package
+            if ($LASTEXITCODE -ne 0) { throw 'Signature verification failed' }
+            Add-AppxPackage -Path $package -ErrorAction Stop
+            $installed = Get-AppxPackage -Name 'WinViewTool.Development'
+            if (-not $installed) { throw 'Package not installed' }
+            $installed | Select-Object Name, Version, Architecture, Status | Format-List
+            if ((Get-FileHash (Join-Path $installed.InstallLocation 'winview-app.exe')).Hash -ne (Get-FileHash 'target/release/winview-app.exe').Hash) { throw 'Installed executable mismatch' }
+          } finally {
+            try {
+              Get-AppxPackage -Name 'WinViewTool.Development' | Remove-AppxPackage -ErrorAction Stop
+              if (Get-AppxPackage -Name 'WinViewTool.Development') { throw 'Package removal failed' }
+            } finally {
+              Remove-Item "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+              Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+              Remove-Item $cer -ErrorAction SilentlyContinue
+            }
+          }
