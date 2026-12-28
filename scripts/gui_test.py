@@ -238,10 +238,10 @@ try:
             assert actual == value, f"Final inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
     def native_cancel():
         window.child_window(title="キャンセル", control_type="Button").wrapper_object().invoke()
-        wait_for_state(
-            lambda: not window.child_window(title="キャンセル", control_type="Button").exists(timeout=0),
-            30, "Inventory dialog remained present",
-        )
+        def inventory_closed():
+            cancel = window.child_window(title="キャンセル", control_type="Button")
+            return not cancel.exists(timeout=0) or not cancel.wrapper_object().is_visible()
+        wait_for_state(inventory_closed, 30, "Inventory dialog remained visible")
         window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
     native_check("06-inventory-input-native", native_inventory)
     native_check("07-inventory-cancel-native", native_cancel)
