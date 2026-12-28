@@ -201,6 +201,28 @@ mod tests {
     }
 
     #[test]
+    fn enumeration_rejects_inconsistent_success_results() {
+        let oversized_count = enumerate::<u32>(
+            |_, _, count| {
+                *count = 2;
+                0
+            },
+            |_, _| {},
+        );
+        assert!(oversized_count.is_err());
+
+        let oversized_bytes = enumerate::<u32>(
+            |_, bytes, count| {
+                *bytes = 8;
+                *count = 1;
+                0
+            },
+            |_, _| {},
+        );
+        assert!(oversized_bytes.is_err());
+    }
+
+    #[test]
     fn enumeration_retries_when_buffer_grows() {
         let mut calls = 0;
         let rows = enumerate::<u32>(
