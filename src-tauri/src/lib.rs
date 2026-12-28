@@ -18,19 +18,38 @@ use winview_platform_windows::{
 
 // IPC経由の調査・保存を直列化し、重複した要求は待機させず拒否する。
 static OPERATION: Mutex<()> = Mutex::new(());
-static RESULTS: Mutex<Vec<CollectedItem>> = Mutex::new(Vec::new());
+const GROUPS: [&str; 8] = [
+    "addresses",
+    "dns",
+    "gateways",
+    "dhcp",
+    "routes",
+    "proxy",
+    "adapter_guid",
+    "adapter_mac",
+];
+
+struct SessionState {
+    items: Vec<CollectedItem>,
+    enabled: [bool; 8],
+    revisions: [u64; 8],
+}
+
+static SESSION: Mutex<SessionState> = Mutex::new(SessionState {
+    items: Vec::new(),
+    enabled: [false; 8],
+    revisions: [0; 8],
+});
+
+fn group_index(group: &str) -> Option<usize> {
+    GROUPS.iter().position(|name| *name == group)
+}
+
+fn session_guard() -> Result<std::sync::MutexGuard<'static, SessionState>, String> {
+    SESSION.lock().map_err(|_| "内部状態が異常です".into())
+}
 
 fn validate_permissions(permissions: &[String]) -> Result<(), String> {
-    const GROUPS: [&str; 8] = [
-        "addresses",
-        "dns",
-        "gateways",
-        "dhcp",
-        "routes",
-        "proxy",
-        "adapter_guid",
-        "adapter_mac",
-    ];
     if permissions.len() > GROUPS.len()
         || permissions.iter().enumerate().any(|(index, permission)| {
             !GROUPS.contains(&permission.as_str()) || permissions[..index].contains(permission)
@@ -63,7 +82,14 @@ fn item_labels() -> Result<std::collections::BTreeMap<String, String>, String> {
 
 // 調査とCSV保存で同じ許可リストを使用する。Fullでも自動許可しない。
 fn allowed_network_item(id: &str, permissions: &[String]) -> bool {
-    let group = match id {
+    let Some(group) = network_item_group(id) else {
+        return false;
+    };
+    permissions.iter().any(|permission| permission == group)
+}
+
+fn network_item_group(id: &str) -> Option<&'static str> {
+    Some(match id {
         "ipv4_address" | "ipv6_address" => "addresses",
         "dns_server_address" => "dns",
         "ipv4_gateway" | "ipv6_gateway" | "gateway_address" => "gateways",
@@ -76,9 +102,36 @@ fn allowed_network_item(id: &str, permissions: &[String]) -> bool {
         | "proxy_user_server"
         | "proxy_user_bypass"
         | "proxy_pac_url" => "proxy",
-        _ => return false,
-    };
-    permissions.iter().any(|permission| permission == group)
+        _ => return None,
+    })
+}
+
+fn item_group_index(item: &CollectedItem) -> Option<usize> {
+    network_item_group(item.item_id.as_str()).and_then(group_index)
+}
+
+impl SessionState {
+    fn set_permission(&mut self, index: usize, enabled: bool) {
+        if !enabled || self.enabled[index] != enabled {
+            self.revisions[index] = self.revisions[index].wrapping_add(1);
+            self.items
+                .retain(|item| item_group_index(item) != Some(index));
+        }
+        self.enabled[index] = enabled;
+    }
+
+    fn still_allowed(&self, item: &CollectedItem, revisions: &[u64; 8]) -> bool {
+        item_group_index(item).is_none_or(|index| {
+            self.enabled[index] && self.revisions[index] == revisions[index]
+        })
+    }
+}
+
+#[tauri::command]
+fn set_network_permission(group: String, enabled: bool) -> Result<(), String> {
+    let index = group_index(&group).ok_or("不明な取得許可です")?;
+    session_guard()?.set_permission(index, enabled);
+    Ok(())
 }
 
 fn requested_items_for_category(
@@ -184,39 +237,31 @@ async fn collect_category(
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = operation_guard()?;
         validate_permissions(&network_permissions)?;
-        RESULTS
-            .lock()
-            .map_err(|_| "内部状態が異常です")?
-            .retain(|item| item.category_id.as_str() != category_id);
-        let items = collect_category_blocking(category_id, collection_level, network_permissions)?;
-        // 既定で保存可能な非機微情報のみをRust側に保持する。
-        // 機微情報の保持は許可解除と競合しない設計を導入するまで行わない。
-        let metadata = builtin_registry().map_err(|error| error.to_string())?;
-        RESULTS
-            .lock()
-            .map_err(|_| "内部状態が異常です")?
-            .extend(
-                items
-                    .iter()
-                    .filter(|item| {
-                        metadata.item(&item.item_id).is_some_and(|definition| {
-                            definition.default_export
-                                && definition.sensitivity != Sensitivity::Sensitive
-                        })
-                    })
-                    .cloned(),
-            );
+        let (permissions, revisions) = {
+            let mut session = session_guard()?;
+            session
+                .items
+                .retain(|item| item.category_id.as_str() != category_id);
+            let permissions = network_permissions
+                .into_iter()
+                .filter(|group| group_index(group).is_some_and(|index| session.enabled[index]))
+                .collect();
+            (permissions, session.revisions)
+        };
+        let mut items = collect_category_blocking(category_id, collection_level, permissions)?;
+        let mut session = session_guard()?;
+        items.retain(|item| session.still_allowed(item, &revisions));
+        session.items.extend(items.iter().cloned());
         Ok(items)
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
-// 通常項目は取得済みの値を使用する。機微項目は次段階で許可状態とともに移行する。
+// 保存対象はRustが実際に取得した値に限定する。
 fn resolve_export_items(
     items: Vec<CollectedItem>,
     cached: &[CollectedItem],
-    metadata: &MetadataRegistry,
 ) -> Result<Vec<CollectedItem>, String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut resolved = Vec::with_capacity(items.len());
@@ -224,11 +269,6 @@ fn resolve_export_items(
         let key = (item.item_id.clone(), item.instance_id.clone());
         if !seen.insert(key) {
             return Err("CSV保存対象が重複しています".into());
-        }
-        let definition = metadata.item(&item.item_id).ok_or("未登録のCSV項目です")?;
-        if definition.sensitivity == Sensitivity::Sensitive {
-            resolved.push(item);
-            continue;
         }
         let original = cached
             .iter()
@@ -258,9 +298,10 @@ async fn export_csv(
             return Err("CSVに保存する調査結果がありません".to_string());
         }
         let metadata = builtin_registry().map_err(|error| error.to_string())?;
-        let items = {
-            let cached = RESULTS.lock().map_err(|_| "内部状態が異常です")?;
-            resolve_export_items(items, &cached, &metadata)?
+        let (items, revisions) = {
+            let session = session_guard()?;
+            let items = resolve_export_items(items, &session.items)?;
+            (items, session.revisions)
         };
         for item in &items {
             let definition = metadata.item(&item.item_id).ok_or("未登録のCSV項目です")?;
@@ -322,6 +363,14 @@ async fn export_csv(
             return Err("保存先の拡張子は.csvを指定してください".into());
         }
 
+        // ダイアログ表示中に許可が取り消された場合も保存しない。
+        let session = session_guard()?;
+        if items
+            .iter()
+            .any(|item| !session.still_allowed(item, &revisions))
+        {
+            return Err("保存対象の取得許可が変更されました".into());
+        }
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -395,6 +444,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             item_labels,
             collect_category,
+            set_network_permission,
             export_csv
         ])
         .run(tauri::generate_context!())
@@ -406,8 +456,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn export_resolves_original_non_sensitive_values() {
-        let metadata = builtin_registry().unwrap();
+    fn export_resolves_original_values() {
         let original = CollectedItem {
             category_id: CategoryId::new("pc").unwrap(),
             item_id: ItemId::new("computer_name").unwrap(),
@@ -423,11 +472,27 @@ mod tests {
         changed.value = Some(winview_core::TypedValue::String("changed".into()));
         let cached = [original.clone()];
         assert_eq!(
-            resolve_export_items(vec![changed.clone()], &cached, &metadata).unwrap(),
+            resolve_export_items(vec![changed.clone()], &cached).unwrap(),
             vec![original]
         );
-        assert!(resolve_export_items(vec![changed.clone()], &[], &metadata).is_err());
-        assert!(resolve_export_items(vec![changed.clone(), changed], &cached, &metadata).is_err());
+        assert!(resolve_export_items(vec![changed.clone()], &[]).is_err());
+        assert!(resolve_export_items(vec![changed.clone(), changed], &cached).is_err());
+    }
+
+    #[test]
+    fn revocation_invalidates_in_flight_permission() {
+        let mut session = SessionState {
+            items: Vec::new(),
+            enabled: [false; 8],
+            revisions: [0; 8],
+        };
+        let index = group_index("addresses").unwrap();
+        session.set_permission(index, true);
+        let revisions = session.revisions;
+        session.set_permission(index, false);
+        session.set_permission(index, true);
+        assert_ne!(session.revisions[index], revisions[index]);
+        assert!(session.enabled[index]);
     }
 
     #[test]
