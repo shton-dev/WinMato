@@ -363,17 +363,28 @@ try:
             assert filename.wrapper_object().get_value() == str(destination)
             dialog.child_window(auto_id="1", control_type="Button").wrapper_object().click_input()
             deadline = time.monotonic() + 30
+            confirmed = False
             while time.monotonic() < deadline:
-                prompts = [w for w in desktop.windows(process=app.pid)
-                           if w.is_visible() and w.window_text() == "Confirm Save As"]
-                if prompts:
-                    prompt = desktop.window(handle=prompts[0].handle)
-                    ImageGrab.grab(all_screens=True).save(out / "14-overwrite-confirm.png")
-                    prompt.child_window(title="Yes", control_type="Button").wrapper_object().click_input()
+                statuses = [w.window_text() for w in window.descendants()
+                            if "既存ファイルは上書きしません" in w.window_text()]
+                if statuses:
+                    print("Application rejected existing file", flush=True)
                     break
+                if not confirmed:
+                    prompts = [w for w in desktop.windows(process=app.pid)
+                               if w.is_visible() and w.element_info.class_name == "#32770"]
+                    for candidate in prompts:
+                        print(f"Overwrite dialog candidate: {candidate.window_text()!r}", flush=True)
+                        buttons = candidate.descendants(control_type="Button")
+                        yes = next((b for b in buttons if b.window_text() in ("Yes", "&Yes", "はい", "はい(&Y)")), None)
+                        if yes is not None:
+                            ImageGrab.grab(all_screens=True).save(out / "14-overwrite-confirm.png")
+                            yes.click_input()
+                            confirmed = True
+                            break
                 time.sleep(0.5)
             else:
-                raise AssertionError("Overwrite confirmation dialog not detected")
+                raise AssertionError("Application overwrite rejection not detected")
             window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
             assert destination.read_bytes() == before, "Existing CSV was modified"
             statuses = [w.window_text() for w in window.descendants()
