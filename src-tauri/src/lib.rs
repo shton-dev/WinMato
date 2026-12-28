@@ -7,7 +7,7 @@ use std::{
 use tauri_plugin_dialog::DialogExt;
 use winview_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
 use winview_core::{
-    CategoryId, CollectedItem, CollectionLevel, CollectionSession, Collector, ItemId,
+    CategoryId, CollectedItem, CollectionLevel, CollectionSession, Collector, InstanceId, ItemId,
     MetadataRegistry, ProviderContext, ProviderRegistry, Sensitivity, builtin_registry,
 };
 use winview_export_csv::{InventoryFields, export_with_inventory_fields as build_csv};
@@ -258,27 +258,38 @@ async fn collect_category(
     .map_err(|error| error.to_string())?
 }
 
-// 保存対象はRustが実際に取得した値に限定する。
+// 保存対象は識別子だけを受け取り、Rustが実際に取得した値に限定する。
+type ExportKey = (CategoryId, ItemId, Option<InstanceId>);
+const MAX_EXPORT_ITEMS: usize = 100_000;
+const MAX_INVENTORY_FIELD_BYTES: usize = 4096;
+
+fn export_key(item: &CollectedItem) -> ExportKey {
+    (
+        item.category_id.clone(),
+        item.item_id.clone(),
+        item.instance_id.clone(),
+    )
+}
+
 fn resolve_export_items(
-    items: Vec<CollectedItem>,
+    keys: Vec<ExportKey>,
     cached: &[CollectedItem],
 ) -> Result<Vec<CollectedItem>, String> {
+    if keys.is_empty() || keys.len() > MAX_EXPORT_ITEMS {
+        return Err("CSV保存対象の件数が不正です".into());
+    }
+    let index: std::collections::BTreeMap<_, _> =
+        cached.iter().map(|item| (export_key(item), item)).collect();
     let mut seen = std::collections::BTreeSet::new();
-    let mut resolved = Vec::with_capacity(items.len());
-    for item in items {
-        let key = (item.item_id.clone(), item.instance_id.clone());
+    let mut resolved = Vec::with_capacity(keys.len());
+    for key in keys {
+        let original = index
+            .get(&key)
+            .ok_or("取得済みのCSV項目が見つかりません")?;
         if !seen.insert(key) {
             return Err("CSV保存対象が重複しています".into());
         }
-        let original = cached
-            .iter()
-            .find(|original| {
-                original.category_id == item.category_id
-                    && original.item_id == item.item_id
-                    && original.instance_id == item.instance_id
-            })
-            .ok_or("取得済みのCSV項目が見つかりません")?;
-        resolved.push(original.clone());
+        resolved.push((**original).clone());
     }
     Ok(resolved)
 }
@@ -286,7 +297,7 @@ fn resolve_export_items(
 #[tauri::command]
 async fn export_csv(
     app: tauri::AppHandle,
-    items: Vec<CollectedItem>,
+    keys: Vec<ExportKey>,
     network_permissions: Vec<String>,
     mode: String,
     inventory_fields: Option<[String; 6]>,
@@ -294,13 +305,17 @@ async fn export_csv(
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = operation_guard()?;
         validate_permissions(&network_permissions)?;
-        if items.is_empty() {
-            return Err("CSVに保存する調査結果がありません".to_string());
+        if inventory_fields.as_ref().is_some_and(|fields| {
+            fields
+                .iter()
+                .any(|field| field.len() > MAX_INVENTORY_FIELD_BYTES)
+        }) {
+            return Err("管理台帳の入力項目が長すぎます".into());
         }
         let metadata = builtin_registry().map_err(|error| error.to_string())?;
         let (items, revisions) = {
             let session = session_guard()?;
-            let items = resolve_export_items(items, &session.items)?;
+            let items = resolve_export_items(keys, &session.items)?;
             (items, session.revisions)
         };
         for item in &items {
@@ -468,15 +483,14 @@ mod tests {
             duration_ms: None,
             error: None,
         };
-        let mut changed = original.clone();
-        changed.value = Some(winview_core::TypedValue::String("changed".into()));
+        let key = export_key(&original);
         let cached = [original.clone()];
         assert_eq!(
-            resolve_export_items(vec![changed.clone()], &cached).unwrap(),
+            resolve_export_items(vec![key.clone()], &cached).unwrap(),
             vec![original]
         );
-        assert!(resolve_export_items(vec![changed.clone()], &[]).is_err());
-        assert!(resolve_export_items(vec![changed.clone(), changed], &cached).is_err());
+        assert!(resolve_export_items(vec![key.clone()], &[]).is_err());
+        assert!(resolve_export_items(vec![key.clone(), key], &cached).is_err());
     }
 
     #[test]
