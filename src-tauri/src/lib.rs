@@ -21,7 +21,14 @@ static OPERATION: Mutex<()> = Mutex::new(());
 
 fn validate_permissions(permissions: &[String]) -> Result<(), String> {
     const GROUPS: [&str; 8] = [
-        "addresses", "dns", "gateways", "dhcp", "routes", "proxy", "adapter_guid", "adapter_mac",
+        "addresses",
+        "dns",
+        "gateways",
+        "dhcp",
+        "routes",
+        "proxy",
+        "adapter_guid",
+        "adapter_mac",
     ];
     if permissions.len() > GROUPS.len()
         || permissions.iter().enumerate().any(|(index, permission)| {
