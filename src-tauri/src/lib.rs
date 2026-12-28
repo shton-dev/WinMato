@@ -18,6 +18,7 @@ use winview_platform_windows::{
 
 // IPC経由の調査・保存を直列化し、重複した要求は待機させず拒否する。
 static OPERATION: Mutex<()> = Mutex::new(());
+static RESULTS: Mutex<Vec<CollectedItem>> = Mutex::new(Vec::new());
 
 fn validate_permissions(permissions: &[String]) -> Result<(), String> {
     const GROUPS: [&str; 8] = [
@@ -183,10 +184,63 @@ async fn collect_category(
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = operation_guard()?;
         validate_permissions(&network_permissions)?;
-        collect_category_blocking(category_id, collection_level, network_permissions)
+        RESULTS
+            .lock()
+            .map_err(|_| "内部状態が異常です")?
+            .retain(|item| item.category_id.as_str() != category_id);
+        let items = collect_category_blocking(category_id, collection_level, network_permissions)?;
+        // 既定で保存可能な非機微情報のみをRust側に保持する。
+        // 機微情報の保持は許可解除と競合しない設計を導入するまで行わない。
+        let metadata = builtin_registry().map_err(|error| error.to_string())?;
+        RESULTS
+            .lock()
+            .map_err(|_| "内部状態が異常です")?
+            .extend(
+                items
+                    .iter()
+                    .filter(|item| {
+                        metadata.item(&item.item_id).is_some_and(|definition| {
+                            definition.default_export
+                                && definition.sensitivity != Sensitivity::Sensitive
+                        })
+                    })
+                    .cloned(),
+            );
+        Ok(items)
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+// 通常項目は取得済みの値を使用する。機微項目は次段階で許可状態とともに移行する。
+fn resolve_export_items(
+    items: Vec<CollectedItem>,
+    cached: &[CollectedItem],
+    metadata: &MetadataRegistry,
+) -> Result<Vec<CollectedItem>, String> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut resolved = Vec::with_capacity(items.len());
+    for item in items {
+        let key = (item.item_id.clone(), item.instance_id.clone());
+        if !seen.insert(key) {
+            return Err("CSV保存対象が重複しています".into());
+        }
+        let definition = metadata.item(&item.item_id).ok_or("未登録のCSV項目です")?;
+        if definition.sensitivity == Sensitivity::Sensitive {
+            resolved.push(item);
+            continue;
+        }
+        let original = cached
+            .iter()
+            .find(|original| {
+                original.category_id == item.category_id
+                    && original.item_id == item.item_id
+                    && original.instance_id == item.instance_id
+            })
+            .ok_or("取得済みのCSV項目が見つかりません")?;
+        resolved.push(original.clone());
+    }
+    Ok(resolved)
 }
 
 #[tauri::command]
@@ -204,6 +258,10 @@ async fn export_csv(
             return Err("CSVに保存する調査結果がありません".to_string());
         }
         let metadata = builtin_registry().map_err(|error| error.to_string())?;
+        let items = {
+            let cached = RESULTS.lock().map_err(|_| "内部状態が異常です")?;
+            resolve_export_items(items, &cached, &metadata)?
+        };
         for item in &items {
             let definition = metadata.item(&item.item_id).ok_or("未登録のCSV項目です")?;
             let allowed = if definition.sensitivity == Sensitivity::Sensitive {
@@ -346,6 +404,31 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_resolves_original_non_sensitive_values() {
+        let metadata = builtin_registry().unwrap();
+        let original = CollectedItem {
+            category_id: CategoryId::new("pc").unwrap(),
+            item_id: ItemId::new("computer_name").unwrap(),
+            instance_id: None,
+            value: Some(winview_core::TypedValue::String("original".into())),
+            status: winview_core::CollectionStatus::Success,
+            source: winview_core::ProviderId::new("test").unwrap(),
+            collected_at: String::new(),
+            duration_ms: None,
+            error: None,
+        };
+        let mut changed = original.clone();
+        changed.value = Some(winview_core::TypedValue::String("changed".into()));
+        let cached = [original.clone()];
+        assert_eq!(
+            resolve_export_items(vec![changed.clone()], &cached, &metadata).unwrap(),
+            vec![original]
+        );
+        assert!(resolve_export_items(vec![changed.clone()], &[], &metadata).is_err());
+        assert!(resolve_export_items(vec![changed.clone(), changed], &cached, &metadata).is_err());
+    }
 
     #[test]
     fn rejects_invalid_permission_lists() {
