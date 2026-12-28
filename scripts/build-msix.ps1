@@ -1,12 +1,17 @@
 param(
     [string]$Executable = "target/release/winview-app.exe",
-    [string]$Output = "target/msix/WinView-Tool.msix"
+    [string]$Output = "target/msix/WinView-Tool.msix",
+    [switch]$TestUpgrade
 )
 $ErrorActionPreference = "Stop"
 $exe = (Resolve-Path $Executable).Path
 $config = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
 $version = [version]$config.version
 if ($version.Revision -ne -1 -or $version.Build -lt 0) { throw "Expected three-part application version" }
+if ($TestUpgrade) {
+    if ($version.Build -ge 65535) { throw "Cannot increment package build version" }
+    $version = [version]::new($version.Major, $version.Minor, ($version.Build + 1))
+}
 $packageVersion = "$($version.Major).$($version.Minor).$($version.Build).0"
 $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
 $makeAppx = Get-ChildItem $sdk -Filter MakeAppx.exe -Recurse -File |
