@@ -1,4 +1,9 @@
-use std::{fs::OpenOptions, io::Write, path::PathBuf, sync::Arc};
+use std::{
+    fs::OpenOptions,
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex, TryLockError},
+};
 use tauri_plugin_dialog::DialogExt;
 use winview_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
 use winview_core::{
@@ -10,6 +15,30 @@ use winview_platform_windows::{
     WindowsSystemProvider, cpu::CpuWmiProvider, network::NetworkWmiProvider,
     wmi::WmiHardwareProvider,
 };
+
+// IPC経由の調査・保存を直列化し、重複した要求は待機させず拒否する。
+static OPERATION: Mutex<()> = Mutex::new(());
+
+fn validate_permissions(permissions: &[String]) -> Result<(), String> {
+    const GROUPS: [&str; 8] = [
+        "addresses", "dns", "gateways", "dhcp", "routes", "proxy", "adapter_guid", "adapter_mac",
+    ];
+    if permissions.len() > GROUPS.len()
+        || permissions.iter().enumerate().any(|(index, permission)| {
+            !GROUPS.contains(&permission.as_str()) || permissions[..index].contains(permission)
+        })
+    {
+        return Err("不正な取得許可です".into());
+    }
+    Ok(())
+}
+
+fn operation_guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    OPERATION.try_lock().map_err(|error| match error {
+        TryLockError::WouldBlock => "別の調査または保存が実行中です".into(),
+        TryLockError::Poisoned(_) => "内部状態が異常です。アプリを再起動してください".into(),
+    })
+}
 
 #[tauri::command]
 fn item_labels() -> Result<std::collections::BTreeMap<String, String>, String> {
@@ -52,7 +81,10 @@ fn requested_items_for_category(
 ) -> Result<Vec<ItemId>, String> {
     let mut requested: Vec<ItemId> = metadata
         .items_for_level(level)
-        .filter(|definition| definition.category_id == *category_id)
+        .filter(|definition| {
+            definition.category_id == *category_id
+                && definition.sensitivity != Sensitivity::Sensitive
+        })
         .map(|definition| definition.id.clone())
         .collect();
     if category_id.as_str() == "network" {
@@ -142,6 +174,8 @@ async fn collect_category(
     network_permissions: Vec<String>,
 ) -> Result<Vec<CollectedItem>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = operation_guard()?;
+        validate_permissions(&network_permissions)?;
         collect_category_blocking(category_id, collection_level, network_permissions)
     })
     .await
@@ -157,16 +191,20 @@ async fn export_csv(
     inventory_fields: Option<[String; 6]>,
 ) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = operation_guard()?;
+        validate_permissions(&network_permissions)?;
         if items.is_empty() {
             return Err("CSVに保存する調査結果がありません".to_string());
         }
         let metadata = builtin_registry().map_err(|error| error.to_string())?;
         for item in &items {
             let definition = metadata.item(&item.item_id).ok_or("未登録のCSV項目です")?;
-            let allowed = definition.default_export
-                || (definition.category_id.as_str() == "network"
-                    && definition.sensitivity == Sensitivity::Sensitive
-                    && allowed_network_item(item.item_id.as_str(), &network_permissions));
+            let allowed = if definition.sensitivity == Sensitivity::Sensitive {
+                definition.category_id.as_str() == "network"
+                    && allowed_network_item(item.item_id.as_str(), &network_permissions)
+            } else {
+                definition.default_export
+            };
             if !allowed {
                 return Err(format!(
                     "CSV出力が許可されていない項目です: {}",
@@ -301,6 +339,22 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_invalid_permission_lists() {
+        assert!(validate_permissions(&[]).is_ok());
+        assert!(validate_permissions(&["addresses".into(), "dns".into()]).is_ok());
+        assert!(validate_permissions(&["unknown".into()]).is_err());
+        assert!(validate_permissions(&["dns".into(), "dns".into()]).is_err());
+    }
+
+    #[test]
+    fn concurrent_operations_are_rejected() {
+        let guard = operation_guard().unwrap();
+        assert!(operation_guard().is_err());
+        drop(guard);
+        assert!(operation_guard().is_ok());
+    }
 
     #[test]
     fn inventory_filename_handles_missing_and_invalid_parts() {
