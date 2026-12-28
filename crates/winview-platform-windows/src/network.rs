@@ -208,6 +208,9 @@ mod route_api {
 
         let count = unsafe { (*table.0).NumEntries as usize };
         let first = unsafe { ptr::addr_of!((*table.0).Table).cast::<MIB_IPFORWARD_ROW2>() };
+        if count > 100_000 {
+            return Err("Route table exceeds collection limit".into());
+        }
         let mut routes = Vec::with_capacity(count);
         for index in 0..count {
             // Table2の可変長配列はAPI所有メモリ。各要素は構造体境界で読み取る。
@@ -404,6 +407,9 @@ mod interface_api {
 
         let count = unsafe { (*table.0).NumEntries as usize };
         let first = unsafe { ptr::addr_of!((*table.0).Table).cast::<MIB_IPINTERFACE_ROW>() };
+        if count > 100_000 || !first.is_aligned() {
+            return Err("Invalid interface table size or alignment".into());
+        }
         // API所有の可変長テーブル。解放前に行をコピーする。
         Ok(unsafe { std::slice::from_raw_parts(first, count) }.to_vec())
     }
@@ -897,6 +903,19 @@ impl NetworkWmiProvider {
         let count = unsafe { (*table.0).NumEntries as usize };
         let first =
             unsafe { std::ptr::addr_of!((*table.0).Table).cast::<MIB_UNICASTIPADDRESS_ROW>() };
+        if count > 100_000 {
+            for id in ids {
+                items.push(Self::make_item(
+                    id,
+                    None,
+                    None,
+                    Some("IPv6 address table exceeds collection limit"),
+                    provider,
+                    at,
+                ));
+            }
+            return;
+        }
         let mut ordinals = std::collections::BTreeMap::<u32, usize>::new();
         for index in 0..count {
             let row = unsafe { first.add(index).read_unaligned() };
