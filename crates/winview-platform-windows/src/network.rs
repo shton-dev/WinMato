@@ -333,6 +333,7 @@ mod interface_api {
             let size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
             let count = (bytes as usize).div_ceil(size);
             let mut buffer = vec![IP_ADAPTER_ADDRESSES_LH::default(); count.max(1)];
+            let capacity = bytes as usize;
             let status = unsafe {
                 GetAdaptersAddresses(0, flags, None, Some(buffer.as_mut_ptr()), &mut bytes)
             };
@@ -348,7 +349,9 @@ mod interface_api {
             let mut result = Vec::new();
             let mut current = buffer.as_ptr();
             let start = current as usize;
-            let end = start + buffer.len() * size;
+            let end = start
+                .checked_add(capacity)
+                .ok_or("Invalid GetAdaptersAddresses buffer size")?;
             let mut seen = std::collections::BTreeSet::new();
             while !current.is_null() {
                 let address = current as usize;
@@ -358,6 +361,12 @@ mod interface_api {
                     || !seen.insert(address)
                 {
                     return Err("Invalid GetAdaptersAddresses list".into());
+                }
+                // The first ULONG is Length (the structure version/size).
+                // Check the declared size before creating a reference to the full row.
+                let length = unsafe { current.cast::<u32>().read() } as usize;
+                if length < size || address.checked_add(length).is_none_or(|last| last > end) {
+                    return Err("Invalid GetAdaptersAddresses row length".into());
                 }
                 let row = unsafe { &*current };
                 let index = unsafe { row.Anonymous1.Anonymous.IfIndex };
