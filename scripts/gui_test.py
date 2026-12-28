@@ -616,7 +616,7 @@ try:
 except Exception as exc:
     results.append({"test": "suite", "status": "fail", "error": f"{sensitive_stage}: {type(exc).__name__}" if sensitive_phase else str(exc)})
     if sensitive_phase:
-        raise RuntimeError(f"Sensitive test failed at {sensitive_stage}: {results[-2]['error'] if len(results) >= 2 else type(exc).__name__}; diagnostics suppressed") from None
+        raise RuntimeError(f"Sensitive test failed at {sensitive_stage}: {type(exc).__name__}; diagnostics suppressed") from None
     with (out / "diagnostics.txt").open("w", encoding="utf-8") as diagnostic:
         diagnostic.write(f"Application PID: {app.pid}; exit: {app.poll()}\n")
         for command in [["tasklist", "/FI", "IMAGENAME eq msedgewebview2.exe"], ["netstat", "-ano"]]:
