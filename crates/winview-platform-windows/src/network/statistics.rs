@@ -52,19 +52,30 @@ pub(super) fn collect(
     let mut raw = ptr::null_mut();
     let status = unsafe { GetIfTable2(&mut raw) };
     let table = Table(raw);
+    let mut invalid_table = false;
     let rows = if status == ERROR_SUCCESS && !raw.is_null() {
-        // Tableの可変長部分はFreeMibTableまで有効。構造体のパディングを含む先頭位置を使う。
-        unsafe {
-            let first = ptr::addr_of!((*table.0).Table).cast::<MIB_IF_ROW2>();
-            std::slice::from_raw_parts(first, (*table.0).NumEntries as usize)
+        // Tableの可変長部分はFreeMibTableまで有効。
+        let count = unsafe { (*table.0).NumEntries as usize };
+        let first = unsafe { ptr::addr_of!((*table.0).Table).cast::<MIB_IF_ROW2>() };
+        if count > 100_000 || !first.is_aligned() {
+            invalid_table = true;
+            &[]
+        } else {
+            // SAFETY: API所有の有効なテーブルを解放前に参照する。
+            unsafe { std::slice::from_raw_parts(first, count) }
         }
     } else {
+        invalid_table = status == ERROR_SUCCESS;
         &[]
     };
     for id in ids {
         if rows.is_empty() {
-            let detail = (status != ERROR_SUCCESS && status != ERROR_NOT_FOUND)
-                .then(|| format!("GetIfTable2 failed: {status:?}"));
+            let detail = if invalid_table {
+                Some("Invalid interface statistics table".into())
+            } else {
+                (status != ERROR_SUCCESS && status != ERROR_NOT_FOUND)
+                    .then(|| format!("GetIfTable2 failed: {status:?}"))
+            };
             let mut item =
                 NetworkWmiProvider::make_item(id, None, None, detail.as_deref(), provider, at);
             if let Some(error) = item.error.as_mut() {
