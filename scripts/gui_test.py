@@ -416,6 +416,26 @@ try:
                 time.sleep(2)
             raise AssertionError("Batch collection completion not detected")
         native_check("15-collect-all-native", native_collect_all)
+        def native_permissions_default():
+            window.child_window(title="Network", control_type="TabItem").wrapper_object().click_input()
+            labels = ["このPCのIPv4・IPv6", "DNSサーバー", "ゲートウェイ",
+                      "DHCPサーバー（IPv4）", "ルート宛先・次ホップ",
+                      "プロキシ接続先・除外先・PAC URL", "NICのGUID", "MACアドレス"]
+            for label in labels:
+                spec = window.child_window(title=label, control_type="CheckBox")
+                spec.wait("exists", timeout=15)
+                assert spec.wrapper_object().get_toggle_state() == 0, f"Unexpected default permission: {label}"
+            print("All eight network permissions default to unchecked", flush=True)
+        native_check("16-permissions-default-native", native_permissions_default)
+        def native_permissions_revoke():
+            spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
+            spec.wait("enabled", timeout=15)
+            spec.wrapper_object().toggle()
+            assert spec.wrapper_object().get_toggle_state() == 1
+            window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
+            native_permissions_default()
+            print("Network permission reset on tab change", flush=True)
+        native_check("17-permissions-revoke-native", native_permissions_revoke)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
