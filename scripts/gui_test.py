@@ -179,22 +179,28 @@ try:
                 if selected == label:
                     return
             raise AssertionError(f"CSV mode mismatch: expected {label}, got {selected}")
-        def native_inventory():
-            native_mode("PC管理台帳CSV")
+        def native_export_invoke():
+            global sensitive_stage
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
-                # Re-enumerate after the footer reflows when inventory mode is selected.
+                if sensitive_phase:
+                    sensitive_stage = "CSV export button detection"
                 buttons = window.descendants(control_type="Button")
                 export = next((button for button in buttons
-                               if button.element_info.automation_id == "export-button"
-                               and button.window_text() == "CSV保存"), None)
-                if export is not None and export.is_enabled():
-                    print(f"Inventory export bounds: {export.rectangle()}", flush=True)
-                    export.invoke()
-                    break
+                               if button.element_info.automation_id == "export-button"), None)
+                if export is not None:
+                    if sensitive_phase:
+                        sensitive_stage = "CSV export button enabled"
+                    if export.is_enabled() and export.window_text() == "CSV保存":
+                        if sensitive_phase:
+                            sensitive_stage = "CSV export button invocation"
+                        export.invoke()
+                        return
                 time.sleep(0.5)
-            else:
-                raise RuntimeError("Inventory CSV export button not ready after mode change")
+            raise RuntimeError("CSV export button not ready")
+        def native_inventory():
+            native_mode("PC管理台帳CSV")
+            native_export_invoke()
             window.child_window(title="キャンセル", control_type="Button").wait("visible", timeout=30)
             fields = [("管理番号", "TEST-001"), ("会社名", "テスト会社"), ("拠点", "本社"),
                       ("所属部署", "総務部"), ("使用者", "テスト使用者"), ("設置場所", "事務室")]
@@ -252,7 +258,7 @@ try:
                     native_mode(mode)
                 if sensitive_phase:
                     sensitive_stage = "CSV export button"
-                native_button("CSV保存")
+                native_export_invoke()
             desktop = Desktop(backend="uia")
             deadline = time.monotonic() + 30
             dialog = None
@@ -582,7 +588,7 @@ try:
 except Exception as exc:
     results.append({"test": "suite", "status": "fail", "error": f"{sensitive_stage}: {type(exc).__name__}" if sensitive_phase else str(exc)})
     if sensitive_phase:
-        raise RuntimeError(f"Sensitive test failed at {sensitive_stage}; desktop and network diagnostics suppressed") from None
+        raise RuntimeError(f"Sensitive test failed at {sensitive_stage}: {results[-2]['error'] if len(results) >= 2 else type(exc).__name__}; diagnostics suppressed") from None
     with (out / "diagnostics.txt").open("w", encoding="utf-8") as diagnostic:
         diagnostic.write(f"Application PID: {app.pid}; exit: {app.poll()}\n")
         for command in [["tasklist", "/FI", "IMAGENAME eq msedgewebview2.exe"], ["netstat", "-ano"]]:
