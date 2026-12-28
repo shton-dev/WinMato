@@ -28,6 +28,20 @@ jobs:
         run: cargo install cargo-audit --version 0.23.0 --locked
       - name: Audit Cargo.lock
         run: cargo audit --file Cargo.lock
+      - name: Inspect Windows dependency graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo tree --locked --target x86_64-pc-windows-msvc --workspace --edges normal,build --prefix none > "$RUNNER_TEMP/windows-dependencies.txt"
+          if grep -E '^(field-offset|chrono) v' "$RUNNER_TEMP/windows-dependencies.txt"; then
+            echo 'A flagged dependency is present in the Windows build graph.'
+            exit 1
+          fi
+          echo 'Neither field-offset nor chrono is present in the Windows normal/build dependency graph.'
+      - name: Check registry-compatible field-offset update
+        shell: bash
+        run: cargo update --locked --dry-run -p field-offset
+        continue-on-error: true
   npm-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
