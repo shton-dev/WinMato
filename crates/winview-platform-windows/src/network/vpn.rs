@@ -31,7 +31,11 @@ fn enumerate<T: Default + Clone>(
             return Err("RAS enumeration buffer too large".into());
         }
         let mut rows = vec![T::default(); (bytes as usize).div_ceil(size).max(1)];
-        bytes = (rows.len() * size) as u32;
+        let capacity = rows.len() * size;
+        if capacity > MAX_BUFFER_BYTES {
+            return Err("RAS enumeration buffer too large".into());
+        }
+        bytes = capacity as u32;
         initialize(&mut rows[0], size as u32);
         let mut count = 0;
         let status = query(rows.as_mut_ptr(), &mut bytes, &mut count);
@@ -41,7 +45,7 @@ fn enumerate<T: Default + Clone>(
         if status != 0 {
             return Err(format!("RAS enumeration failed: {status}"));
         }
-        if count as usize > rows.len() {
+        if bytes as usize > capacity || count as usize > rows.len() {
             return Err("Invalid RAS enumeration count".into());
         }
         rows.truncate(count as usize);
@@ -61,6 +65,11 @@ fn profiles() -> Result<Vec<Result<String, String>>, String> {
     for entry in entries {
         let name = entry.szEntryName;
         let phonebook = entry.szPhonebookPath;
+        // Win32のPCWSTRはNUL終端を要求する。固定長配列の外を読ませない。
+        if !name.contains(&0) || !phonebook.contains(&0) {
+            result.push(Err("Invalid RAS entry string termination".into()));
+            continue;
+        }
         let mut info = RASENTRYW {
             dwSize: std::mem::size_of::<RASENTRYW>() as u32,
             ..Default::default()
