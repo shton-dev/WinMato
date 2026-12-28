@@ -191,9 +191,14 @@ let isExporting = false;
 const revisions = new Map<string, number>();
 let permissionUpdates = Promise.resolve();
 let permissionSyncFailed = false;
+let pendingPermissionGrants = 0;
 
 function queuePermissionUpdate(group: string, enabled: boolean): void {
   const revision = revisions.get(group) ?? 0;
+  if (enabled) {
+    pendingPermissionGrants += 1;
+    updateExportButton();
+  }
   permissionUpdates = permissionUpdates.then(async () => {
     try {
       // A request invalidated before the native prompt must not grant permission.
@@ -208,10 +213,20 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
       }
     } catch {
       permissionSyncFailed = true;
+      if (enabled) {
+        const input = permissionInputs.find(input => input.value === group);
+        if (input) {
+          revokePermission(input);
+          renderResults();
+        }
+      }
       if (status) {
         status.textContent = "取得許可を同期できません。アプリを再起動してください。";
         status.dataset.state = "error";
       }
+    } finally {
+      if (enabled) pendingPermissionGrants -= 1;
+      updateExportButton();
     }
   });
 }
@@ -340,7 +355,7 @@ function revokePermission(input: HTMLInputElement): void {
 }
 
 function setCategory(category: string): void {
-  if (isExporting || !Object.hasOwn(categoryInfo, category)) return;
+  if (isExporting || pendingPermissionGrants > 0 || !Object.hasOwn(categoryInfo, category)) return;
   if (category === currentCategory) return;
   if (currentCategory === "network") permissionInputs.forEach(revokePermission);
   search.value = "";
@@ -361,7 +376,7 @@ function setCategory(category: string): void {
 }
 
 async function collect(categories: string[]): Promise<void> {
-  if (!button || !status || isCollecting || isExporting) return;
+  if (!button || !status || isCollecting || isExporting || pendingPermissionGrants > 0 || permissionSyncFailed) return;
   isCollecting = true;
   const level = levelSelect?.value ?? "standard";
   const initial = grantedPermissions();
@@ -411,12 +426,13 @@ async function collect(categories: string[]): Promise<void> {
 }
 
 function updateExportButton(): void {
-  const busy = isCollecting || isExporting;
+  const confirming = pendingPermissionGrants > 0;
+  const busy = isCollecting || isExporting || confirming || permissionSyncFailed;
   if (button) button.disabled = busy;
   collectAllButton.disabled = busy;
   if (levelSelect) levelSelect.disabled = busy;
-  for (const input of permissionInputs) input.disabled = isExporting || (isCollecting && !input.checked);
-  for (const tab of tabs) tab.disabled = isExporting;
+  for (const input of permissionInputs) input.disabled = isExporting || confirming || permissionSyncFailed || (isCollecting && !input.checked);
+  for (const tab of tabs) tab.disabled = isExporting || confirming;
   for (const control of [search, statusFilter, networkFilter, csvScope, csvMode]) control.disabled = isExporting;
   csvScope.disabled = isExporting || csvMode.value === "inventory";
   const total = csvMode.value !== "inventory" && csvScope.value === "visible" ? visibleItems().length
@@ -426,7 +442,7 @@ function updateExportButton(): void {
 }
 
 async function exportResults(): Promise<void> {
-  if (!exportButton || isExporting || isCollecting) return;
+  if (!exportButton || isExporting || isCollecting || pendingPermissionGrants > 0 || permissionSyncFailed) return;
   const allItems = csvMode.value !== "inventory" && csvScope.value === "visible" ? visibleItems() : [...resultsByCategory.values()].flat();
   if (allItems.length === 0) return;
 
