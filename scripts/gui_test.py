@@ -555,7 +555,7 @@ try:
                 sensitive_stage = "permitted CSV contents"
                 with (private_dir / "permissions-opt-in.csv").open(encoding="utf-8-sig", newline="") as stream:
                     rows = list(csv.DictReader(stream))
-                assert any(row["ItemId"] in ids and row["Status"] == "success" and row["Value"] for row in rows), "No permitted address collected"
+                assert any(row["ItemId"] in ids and row["Status"] == "Success" and row["Value"] for row in rows), "No permitted address collected"
             sensitive_stage = "permission revocation"
             spec.wrapper_object().toggle()
             assert spec.wrapper_object().get_toggle_state() == 0
