@@ -189,6 +189,27 @@ let currentCategory = "pc";
 let isCollecting = false;
 let isExporting = false;
 const revisions = new Map<string, number>();
+let permissionUpdates = Promise.resolve();
+let permissionSyncFailed = false;
+
+function queuePermissionUpdate(group: string, enabled: boolean): void {
+  permissionUpdates = permissionUpdates.then(async () => {
+    try {
+      await invoke("set_network_permission", { group, enabled });
+    } catch {
+      permissionSyncFailed = true;
+      if (status) {
+        status.textContent = "取得許可を同期できません。アプリを再起動してください。";
+        status.dataset.state = "error";
+      }
+    }
+  });
+}
+
+async function waitForPermissionUpdates(): Promise<void> {
+  await permissionUpdates;
+  if (permissionSyncFailed) throw new Error("取得許可を同期できません。アプリを再起動してください。");
+}
 const resultsByCategory = new Map<string, CollectedItem[]>();
 
 const categoryInfo: Record<string, { title: string; description: string }> = {
@@ -298,6 +319,7 @@ function revokePermission(input: HTMLInputElement): void {
   input.checked = false;
   const key = input.value;
   revisions.set(key, (revisions.get(key) ?? 0) + 1);
+  queuePermissionUpdate(key, false);
   const stored = resultsByCategory.get("network");
   if (stored) resultsByCategory.set("network", stored.filter(item => groupForItem.get(item.item_id) !== key));
   search.value = "";
@@ -343,6 +365,7 @@ async function collect(categories: string[]): Promise<void> {
         ? [...grantedPermissions()].filter(([key, revision]) => initial.get(key) === revision)
         : [];
       try {
+        await waitForPermissionUpdates();
         const items = await invoke<CollectedItem[]>("collect_category", {
           categoryId: category,
           collectionLevel: level,
@@ -409,6 +432,7 @@ async function exportResults(): Promise<void> {
       }
       return;
     }
+    await waitForPermissionUpdates();
     const savedPath = await invoke<string | null>("export_csv", {
       items: allItems,
       mode: csvMode.value,
@@ -436,10 +460,13 @@ for (const tab of tabs) {
 }
 for (const input of permissionInputs) {
   input.checked = false;
+  queuePermissionUpdate(input.value, false);
   input.addEventListener("change", () => {
     if (!input.checked) {
       revokePermission(input);
       renderResults();
+    } else {
+      queuePermissionUpdate(input.value, true);
     }
   });
 }
