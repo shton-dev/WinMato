@@ -2,7 +2,10 @@ use std::{
     fs::OpenOptions,
     io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex, TryLockError},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU8, Ordering},
+    },
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use winview_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
@@ -17,7 +20,24 @@ use winview_platform_windows::{
 };
 
 // IPC経由の調査・保存を直列化し、重複した要求は待機させず拒否する。
-static OPERATION: Mutex<()> = Mutex::new(());
+const OPERATION_IDLE: u8 = 0;
+const OPERATION_BUSY: u8 = 1;
+const OPERATION_FAILED: u8 = 2;
+static OPERATION: AtomicU8 = AtomicU8::new(OPERATION_IDLE);
+
+struct OperationGuard;
+
+impl Drop for OperationGuard {
+    fn drop(&mut self) {
+        // パニック後は内部状態を信用せず、再起動まで操作を拒否する。
+        let state = if std::thread::panicking() {
+            OPERATION_FAILED
+        } else {
+            OPERATION_IDLE
+        };
+        OPERATION.store(state, Ordering::Release);
+    }
+}
 const GROUPS: [&str; 8] = [
     "addresses",
     "dns",
@@ -60,11 +80,17 @@ fn validate_permissions(permissions: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn operation_guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
-    OPERATION.try_lock().map_err(|error| match error {
-        TryLockError::WouldBlock => "別の調査または保存が実行中です".into(),
-        TryLockError::Poisoned(_) => "内部状態が異常です。アプリを再起動してください".into(),
-    })
+fn operation_guard() -> Result<OperationGuard, String> {
+    match OPERATION.compare_exchange(
+        OPERATION_IDLE,
+        OPERATION_BUSY,
+        Ordering::Acquire,
+        Ordering::Relaxed,
+    ) {
+        Ok(_) => Ok(OperationGuard),
+        Err(OPERATION_BUSY) => Err("別の調査または保存が実行中です".into()),
+        Err(_) => Err("内部状態が異常です。アプリを再起動してください".into()),
+    }
 }
 
 #[tauri::command]
@@ -148,8 +174,9 @@ async fn set_network_permission(
         session_guard()?.set_permission(index, false);
         return Ok(false);
     }
+    let guard = operation_guard()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = operation_guard()?;
+        let _guard = guard;
         let revision = {
             let session = session_guard()?;
             if session.enabled[index] {
@@ -263,6 +290,9 @@ fn collect_category_blocking(
     let validated = items
         .into_iter()
         .map(|item| {
+            if !requested.contains(&item.item_id) {
+                return Err("許可されていない取得項目が返されました".into());
+            }
             let definition = metadata
                 .item(&item.item_id)
                 .cloned()
@@ -284,8 +314,9 @@ async fn collect_category(
     collection_level: String,
     network_permissions: Vec<String>,
 ) -> Result<Vec<CollectedItem>, String> {
+    let guard = operation_guard()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = operation_guard()?;
+        let _guard = guard;
         validate_permissions(&network_permissions)?;
         let (permissions, revisions) = {
             let mut session = session_guard()?;
@@ -350,8 +381,9 @@ async fn export_csv(
     mode: String,
     inventory_fields: Option<[String; 6]>,
 ) -> Result<Option<String>, String> {
+    let guard = operation_guard()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = operation_guard()?;
+        let _guard = guard;
         validate_permissions(&network_permissions)?;
         if inventory_fields.as_ref().is_some_and(|fields| {
             fields
@@ -483,6 +515,7 @@ fn inventory_filename(company: &str, user: &str, pc: &str) -> String {
         .split('.')
         .next()
         .unwrap_or_default()
+        .trim_end_matches(' ')
         .to_ascii_uppercase();
     let reserved = matches!(first.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || ["COM", "LPT"].iter().any(|prefix| {
@@ -558,6 +591,36 @@ mod tests {
     }
 
     #[test]
+    fn revocation_removes_cached_sensitive_values() {
+        let mut session = SessionState {
+            items: Vec::new(),
+            enabled: [false; 8],
+            revisions: [0; 8],
+        };
+        let index = group_index("addresses").unwrap();
+        session.set_permission(index, true);
+        let item = CollectedItem {
+            category_id: CategoryId::new("network").unwrap(),
+            item_id: ItemId::new("ipv4_address").unwrap(),
+            instance_id: None,
+            value: Some(winview_core::TypedValue::String("192.0.2.1".into())),
+            status: winview_core::CollectionStatus::Success,
+            source: winview_core::ProviderId::new("test").unwrap(),
+            collected_at: String::new(),
+            duration_ms: None,
+            error: None,
+        };
+        let revisions = session.revisions;
+        assert!(session.still_allowed(&item, &revisions));
+        session.items.push(item.clone());
+        session.set_permission(index, false);
+        assert!(session.items.is_empty());
+        assert!(!session.still_allowed(&item, &revisions));
+        session.set_permission(index, true);
+        assert!(!session.still_allowed(&item, &revisions));
+    }
+
+    #[test]
     fn rejects_invalid_permission_lists() {
         assert!(validate_permissions(&[]).is_ok());
         assert!(validate_permissions(&["addresses".into(), "dns".into()]).is_ok());
@@ -582,6 +645,7 @@ mod tests {
         assert_eq!(inventory_filename("会社", "", "PC001"), "会社_PC001.csv");
         assert_eq!(inventory_filename("", "", ""), "PC管理台帳.csv");
         assert_eq!(inventory_filename("", "", "CON"), "_CON.csv");
+        assert_eq!(inventory_filename("", "", "CON .txt"), "_CON .txt.csv");
         assert_eq!(inventory_filename("A/B", "", "PC:1"), "A_B_PC_1.csv");
     }
 
