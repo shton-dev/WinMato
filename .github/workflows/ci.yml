@@ -37,7 +37,7 @@ jobs:
         with:
           workspaces: . -> target
           cache-bin: false
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex') }}
 
       - name: Node.jsをセットアップ
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
