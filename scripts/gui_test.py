@@ -413,11 +413,26 @@ try:
             assert spec.wrapper_object().get_toggle_state() == 0, f"Unexpected default permission: {label}"
         print("All eight network permissions default to unchecked", flush=True)
     native_check("16-permissions-default-native", native_permissions_default)
-    def native_permissions_revoke():
-        spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
+    def native_confirm_permission(spec, approved):
         spec.wait("enabled", timeout=15)
         spec.wrapper_object().toggle()
-        assert spec.wrapper_object().get_toggle_state() == 1
+        dialog = Desktop(backend="uia").window(process=app.pid, title="WinView Tool - 取得許可")
+        dialog.wait("visible", timeout=30)
+        choice = dialog.child_window(title="許可する" if approved else "許可しない", control_type="Button")
+        choice.wait("enabled", timeout=15)
+        choice.wrapper_object().click_input()
+        dialog.wait_not("visible", timeout=30)
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if spec.wrapper_object().get_toggle_state() == int(approved):
+                return
+            time.sleep(0.2)
+        raise AssertionError("Native permission decision not reflected")
+
+    def native_permissions_revoke():
+        spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
+        native_confirm_permission(spec, False)
+        native_confirm_permission(spec, True)
         window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
         native_permissions_default()
         print("Network permission reset on tab change", flush=True)
@@ -496,9 +511,7 @@ try:
         sensitive_phase = True
         sensitive_stage = "permission opt-in"
         spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
-        spec.wait("enabled", timeout=15)
-        spec.wrapper_object().toggle()
-        assert spec.wrapper_object().get_toggle_state() == 1
+        native_confirm_permission(spec, True)
         sensitive_stage = "network collection"
         native_collect("Network")
         # Keep Network selected: changing tabs would revoke permission.
