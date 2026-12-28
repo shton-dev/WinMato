@@ -17,6 +17,7 @@ out = Path("gui-test-results")
 out.mkdir(exist_ok=True)
 results = []
 sensitive_phase = False
+sensitive_stage = "not started"
 # Local CDP requests must not use runner HTTP proxies.
 os.environ["NO_PROXY"] = ",".join(filter(None, [os.environ.get("NO_PROXY"), "127.0.0.1", "localhost"]))
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -97,9 +98,10 @@ try:
                 native_capture(name)
                 results.append({"test": name, "status": "pass", "backend": "uia"})
             except Exception as exc:
-                results.append({"test": name, "status": "fail", "backend": "uia", "error": str(exc)})
+                error = f"{sensitive_stage}: {type(exc).__name__}" if sensitive_phase else str(exc)
+                results.append({"test": name, "status": "fail", "backend": "uia", "error": error})
                 if sensitive_phase:
-                    raise RuntimeError("Sensitive permission test failed; diagnostics suppressed") from None
+                    raise RuntimeError(f"Sensitive permission test failed at {sensitive_stage}: {type(exc).__name__}") from None
                 native_capture(name + "-failed")
                 import contextlib
                 with (out / (name + "-controls.txt")).open("w", encoding="utf-8") as stream:
@@ -125,7 +127,8 @@ try:
             while time.monotonic() < deadline:
                 statuses = [control.window_text() for control in window.descendants()
                             if any(word in control.window_text() for word in ("調査中", "完了", "失敗", "Rustとの接続"))]
-                print(f"Collection status: {statuses[:12]}", flush=True)
+                if not sensitive_phase:
+                    print(f"Collection status: {statuses[:12]}", flush=True)
                 if any("失敗" in status for status in statuses):
                     raise RuntimeError(f"Application reported collection failure: {statuses[:12]}")
                 if any("完了" in status and category in status for status in statuses):
@@ -238,11 +241,16 @@ try:
         native_check("08-japanese-mode-native", lambda: native_mode("日本語CSV"))
         native_check("09-detail-mode-native", lambda: native_mode("詳細CSV（従来形式）"))
         def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog", output_name=None):
+            global sensitive_stage
+            if sensitive_phase:
+                sensitive_stage = "CSV mode lookup"
             if mode == "PC管理台帳CSV":
                 native_inventory()
                 window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
             else:
                 native_mode(mode)
+                if sensitive_phase:
+                    sensitive_stage = "CSV export button"
                 native_button("CSV保存")
             desktop = Desktop(backend="uia")
             deadline = time.monotonic() + 30
@@ -254,6 +262,8 @@ try:
                     dialog = candidates[0]
                     break
                 time.sleep(0.5)
+            if sensitive_phase:
+                sensitive_stage = "save dialog detection"
             assert dialog is not None, "Native save dialog not found"
             if not sensitive_phase:
                 ImageGrab.grab(all_screens=True).save(out / (screenshot + ".png"))
@@ -261,6 +271,8 @@ try:
             dialog.wait("visible enabled", timeout=30)
             if not sensitive_phase:
                 dialog.print_control_identifiers()
+            if sensitive_phase:
+                sensitive_stage = "save filename input"
             filename_spec = dialog.child_window(auto_id="1001", control_type="Edit")
             filename_spec.wait("visible enabled", timeout=15)
             filename = filename_spec.wrapper_object()
@@ -279,12 +291,16 @@ try:
             send_keys("^a{BACKSPACE}", pause=0.1)
             send_keys(str(destination), with_spaces=True, vk_packet=True, pause=0.05)
             assert filename_spec.wrapper_object().get_value() == str(destination)
+            if sensitive_phase:
+                sensitive_stage = "save confirmation"
             save = dialog.child_window(auto_id="1", control_type="Button")
             save.wait("visible enabled", timeout=15)
             save.wrapper_object().click_input()
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline and not destination.exists():
                 time.sleep(0.5)
+            if sensitive_phase:
+                sensitive_stage = "CSV file verification"
             assert destination.exists(), "CSV file was not saved"
             window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
             raw = destination.read_bytes()
@@ -488,14 +504,16 @@ try:
             print("Full detailed CSV excludes all sixteen sensitive item IDs", flush=True)
         native_check("19-permissions-full-native", native_permissions_full)
         def native_permission_revocation_csv():
-            global sensitive_phase
+            global sensitive_phase, sensitive_stage
             native_mode("詳細CSV（従来形式）")
             native_permissions_default()
             sensitive_phase = True
+            sensitive_stage = "permission opt-in"
             spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
             spec.wait("enabled", timeout=15)
             spec.wrapper_object().toggle()
             assert spec.wrapper_object().get_toggle_state() == 1
+            sensitive_stage = "network collection"
             native_collect("Network")
             # Keep Network selected: changing tabs would revoke permission.
             ids = {"ipv4_address", "ipv6_address"}
@@ -507,6 +525,7 @@ try:
             finally:
                 (out / "permissions-opt-in.csv").unlink(missing_ok=True)
                 (out / "20-permitted-save-dialog.png").unlink(missing_ok=True)
+            sensitive_stage = "permission revocation"
             spec.wrapper_object().toggle()
             assert spec.wrapper_object().get_toggle_state() == 0
             native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked")
@@ -532,9 +551,9 @@ try:
         check("08-detail-mode", lambda: page.locator("#csv-mode").select_option("detail"))
         raise RuntimeError("CDP backend does not yet cover the complete native CSV suite")
 except Exception as exc:
-    results.append({"test": "suite", "status": "fail", "error": str(exc)})
+    results.append({"test": "suite", "status": "fail", "error": f"{sensitive_stage}: {type(exc).__name__}" if sensitive_phase else str(exc)})
     if sensitive_phase:
-        raise RuntimeError("Sensitive test failed; desktop and network diagnostics suppressed") from None
+        raise RuntimeError(f"Sensitive test failed at {sensitive_stage}; desktop and network diagnostics suppressed") from None
     with (out / "diagnostics.txt").open("w", encoding="utf-8") as diagnostic:
         diagnostic.write(f"Application PID: {app.pid}; exit: {app.poll()}\n")
         for command in [["tasklist", "/FI", "IMAGENAME eq msedgewebview2.exe"], ["netstat", "-ano"]]:
