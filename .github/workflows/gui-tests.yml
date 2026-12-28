@@ -46,7 +46,8 @@ jobs:
           if (-not (Test-Path gui-test-results/results.json)) {
             '{"status":"not completed","message":"See workflow logs"}' | Set-Content gui-test-results/results.json
           }
-          Compress-Archive -Path gui-test-results/results.json,gui-test-results/executable-sha256.txt -DestinationPath gui-test-results.zip -Force
+          $reports = @('gui-test-results/results.json', 'gui-test-results/executable-sha256.txt') | Where-Object { Test-Path $_ }
+          Compress-Archive -Path $reports -DestinationPath gui-test-results.zip -Force
       - name: Upload GUI test results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
