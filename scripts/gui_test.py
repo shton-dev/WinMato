@@ -232,7 +232,7 @@ try:
         native_check("07-inventory-cancel-native", native_cancel)
         native_check("08-japanese-mode-native", lambda: native_mode("日本語CSV"))
         native_check("09-detail-mode-native", lambda: native_mode("詳細CSV（従来形式）"))
-        def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog"):
+        def native_save_csv(mode="PC管理台帳CSV", screenshot="10-save-dialog", output_name=None):
             if mode == "PC管理台帳CSV":
                 native_inventory()
                 window.child_window(title="保存先を選択", control_type="Button").wrapper_object().click_input()
@@ -265,7 +265,7 @@ try:
             else:
                 assert Path(suggested).stem == "WinView-Tool", f"Unexpected filename: {suggested!r}"
                 expected = "japanese" if mode == "日本語CSV" else "detail"
-            destination = (out / (expected + ".csv")).resolve()
+            destination = (out / ((output_name or expected) + ".csv")).resolve()
             assert not destination.exists()
             from pywinauto.keyboard import send_keys
             filename.click_input()
@@ -436,6 +436,23 @@ try:
             native_permissions_default()
             print("Network permission reset on tab change", flush=True)
         native_check("17-permissions-revoke-native", native_permissions_revoke)
+        def native_permissions_csv():
+            sensitive_ids = {"ipv4_address", "ipv6_address", "dns_server_address",
+                             "ipv4_gateway", "ipv6_gateway", "gateway_address",
+                             "dhcp_server_ipv4", "route_destination", "route_next_hop",
+                             "proxy_winhttp_server", "proxy_winhttp_bypass",
+                             "proxy_user_server", "proxy_user_bypass", "proxy_pac_url",
+                             "network_adapter_guid", "network_adapter_mac"}
+            native_permissions_default()
+            native_collect("Network")
+            window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
+            native_save_csv("詳細CSV（従来形式）", "18-permissions-save-dialog", "permissions-default")
+            with (out / "permissions-default.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            assert rows, "Empty permission test CSV"
+            assert not ({row["ItemId"] for row in rows} & sensitive_ids), "Unapproved sensitive item exported"
+            print("Default detailed CSV excludes all sixteen sensitive item IDs", flush=True)
+        native_check("18-permissions-csv-native", native_permissions_csv)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
