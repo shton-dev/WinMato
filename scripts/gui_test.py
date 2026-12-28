@@ -1,4 +1,5 @@
 import csv
+import ctypes
 from comtypes import COMError
 import json
 import os
@@ -71,6 +72,39 @@ try:
             results.append({"test": name, "status": "fail", "backend": "uia", "error": error})
             print(f"GUI test failed: {name}: {error}", flush=True)
             raise RuntimeError(f"{name}: {error}") from None
+    transient_uia_errors = (COMError, ElementNotFoundError, InvalidWindowHandle)
+
+    def wait_for_state(predicate, timeout, failure):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if app.poll() is not None:
+                raise RuntimeError("Application exited during GUI test")
+            try:
+                if predicate():
+                    return
+            except transient_uia_errors:
+                # WebView DOM updates and modal dismissal invalidate UIA elements.
+                # Retry observations only; never retry a click with side effects.
+                pass
+            time.sleep(0.2)
+        raise AssertionError(failure)
+
+    def wait_for_dialog_closed(handle):
+        wait_for_state(
+            lambda: not ctypes.windll.user32.IsWindow(handle)
+            or not ctypes.windll.user32.IsWindowVisible(handle),
+            30, "Native dialog remained visible",
+        )
+
+    def permission_checkbox():
+        return window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
+
+    def wait_for_permission_state(approved):
+        def matches():
+            control = permission_checkbox().wrapper_object()
+            return control.is_enabled() and control.get_toggle_state() == int(approved)
+        wait_for_state(matches, 15, "Native permission decision not reflected")
+
     def native_button(name):
         control = window.child_window(title=name, control_type="Button")
         control.wait("enabled", timeout=120)
@@ -87,8 +121,13 @@ try:
         native_capture("collection-started-" + category)
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
-            statuses = [control.window_text() for control in window.descendants()
-                        if any(word in control.window_text() for word in ("調査中", "完了", "失敗", "Rustとの接続"))]
+            try:
+                texts = [control.window_text() for control in window.descendants()]
+            except transient_uia_errors:
+                time.sleep(0.2)
+                continue
+            statuses = [text for text in texts
+                        if any(word in text for word in ("調査中", "完了", "失敗", "Rustとの接続"))]
             if any("失敗" in status for status in statuses):
                 raise RuntimeError(f"Application reported collection failure: {statuses[:12]}")
             if any("完了" in status and category in status for status in statuses):
@@ -118,7 +157,6 @@ try:
         time.sleep(0.5)
         native_capture("csv-mode-expanded")
         print(f"Expanded state: {control.iface_expand_collapse.CurrentExpandCollapseState}", flush=True)
-        print(f"Expanded children: {[(x.friendly_class_name(), x.window_text()) for x in control.descendants()]}", flush=True)
         try:
             control.select(label)
         except (IndexError, COMError) as exc:
@@ -135,7 +173,7 @@ try:
             send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=0.2)
             time.sleep(0.5)
             selected = combo.wrapper_object().iface_value.CurrentValue
-            print(f"CSV mode attempt {attempt}: {selected!r}", flush=True)
+            print(f"CSV mode attempt {attempt}: match={selected == label}", flush=True)
             if selected == label:
                 return
         raise AssertionError(f"CSV mode mismatch: expected {label}, got {selected}")
@@ -200,7 +238,10 @@ try:
             assert actual == value, f"Final inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
     def native_cancel():
         window.child_window(title="キャンセル", control_type="Button").wrapper_object().invoke()
-        window.child_window(title="キャンセル", control_type="Button").wait_not("visible", timeout=30)
+        wait_for_state(
+            lambda: not window.child_window(title="キャンセル", control_type="Button").exists(timeout=0),
+            30, "Inventory dialog remained present",
+        )
         window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
     native_check("06-inventory-input-native", native_inventory)
     native_check("07-inventory-cancel-native", native_cancel)
@@ -307,18 +348,9 @@ try:
         ImageGrab.grab(all_screens=True).save(out / "13-cancel-dialog.png")
         cancel = dialog.child_window(auto_id="2", control_type="Button")
         cancel.wait("visible enabled", timeout=15)
-        import ctypes
         hwnd = dialog.wrapper_object().handle
         cancel.wrapper_object().click_input()
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
-            if not ctypes.windll.user32.IsWindow(hwnd):
-                break
-            if not ctypes.windll.user32.IsWindowVisible(hwnd):
-                break
-            time.sleep(0.2)
-        else:
-            raise AssertionError("Native save dialog remained visible after cancellation")
+        wait_for_dialog_closed(hwnd)
         window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
         assert {p.name: p.read_bytes() for p in out.glob("*.csv")} == before
         print("Native save dialog cancelled; existing test CSV files unchanged", flush=True)
@@ -387,8 +419,13 @@ try:
         native_button("一括調査")
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
-            statuses = [w.window_text() for w in window.descendants()
-                        if "一括調査 完了" in w.window_text() or "を調査中" in w.window_text()]
+            try:
+                texts = [w.window_text() for w in window.descendants()]
+            except transient_uia_errors:
+                time.sleep(0.2)
+                continue
+            statuses = [text for text in texts
+                        if "一括調査 完了" in text or "を調査中" in text]
             for status in statuses:
                 if "一括調査 完了" not in status:
                     continue
@@ -441,14 +478,10 @@ try:
         choice.wait("enabled", timeout=15)
         choice.wrapper_object().click_input()
         print("Native permission decision clicked", flush=True)
-        dialog.wait_not("visible", timeout=30)
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
-            if spec.wrapper_object().get_toggle_state() == int(approved):
-                print("Native permission decision reflected", flush=True)
-                return
-            time.sleep(0.2)
-        raise AssertionError("Native permission decision not reflected")
+        wait_for_dialog_closed(handle)
+        print("Native permission dialog closed", flush=True)
+        wait_for_permission_state(approved)
+        print("Native permission decision reflected", flush=True)
 
     def native_permissions_revoke():
         spec = window.child_window(title="このPCのIPv4・IPv6", control_type="CheckBox")
@@ -547,8 +580,8 @@ try:
                 rows = list(csv.DictReader(stream))
             assert any(row["ItemId"] in ids and row["Status"] == "Success" and row["Value"] for row in rows), "No permitted address collected"
         sensitive_stage = "permission revocation"
-        spec.wrapper_object().toggle()
-        assert spec.wrapper_object().get_toggle_state() == 0
+        permission_checkbox().wrapper_object().click_input()
+        wait_for_permission_state(False)
         with TemporaryDirectory(prefix="winview-revocation-") as temporary:
             private_dir = Path(temporary)
             native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked",
