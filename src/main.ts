@@ -40,7 +40,7 @@ app.innerHTML = `
         <h1>WinView Tool</h1>
         <p class="subtitle">Windows総合調査ツール</p>
       </div>
-      <span class="version">開発版 0.1.0</span>
+      <span class="version">0.1.0-alpha.1</span>
     </header>
 
     <section class="toolbar" aria-label="調査カテゴリ">
