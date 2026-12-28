@@ -69,6 +69,7 @@ try:
         except Exception as exc:
             error = f"{sensitive_stage}: {type(exc).__name__}" if sensitive_phase else type(exc).__name__
             results.append({"test": name, "status": "fail", "backend": "uia", "error": error})
+            print(f"GUI test failed: {name}: {error}", flush=True)
             raise RuntimeError(f"{name}: {error}") from None
     def native_button(name):
         control = window.child_window(title=name, control_type="Button")
@@ -415,16 +416,36 @@ try:
     native_check("16-permissions-default-native", native_permissions_default)
     def native_confirm_permission(spec, approved):
         spec.wait("enabled", timeout=15)
-        spec.wrapper_object().toggle()
-        dialog = Desktop(backend="uia").window(process=app.pid, title="WinView Tool - 取得許可")
-        dialog.wait("visible", timeout=30)
+        window.set_focus()
+        spec.wrapper_object().click_input()
+        print("Permission checkbox clicked", flush=True)
+        # Owned modal windows may not appear in the default top-level UIA search.
+        from pywinauto import findwindows
+        deadline = time.monotonic() + 30
+        handle = None
+        while time.monotonic() < deadline:
+            handles = findwindows.find_windows(
+                backend="win32", process=app.pid,
+                title="WinView Tool - 取得許可", top_level_only=False,
+                visible_only=True, enabled_only=False,
+            )
+            if handles:
+                handle = handles[0]
+                break
+            time.sleep(0.2)
+        if handle is None:
+            raise AssertionError("Permission dialog not found")
+        print("Native permission dialog found", flush=True)
+        dialog = Desktop(backend="uia").window(handle=handle)
         choice = dialog.child_window(title="許可する" if approved else "許可しない", control_type="Button")
         choice.wait("enabled", timeout=15)
         choice.wrapper_object().click_input()
+        print("Native permission decision clicked", flush=True)
         dialog.wait_not("visible", timeout=30)
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             if spec.wrapper_object().get_toggle_state() == int(approved):
+                print("Native permission decision reflected", flush=True)
                 return
             time.sleep(0.2)
         raise AssertionError("Native permission decision not reflected")
