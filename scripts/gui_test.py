@@ -476,17 +476,39 @@ try:
             assert not ({row["ItemId"] for row in rows} & sensitive_ids), "Unapproved sensitive item exported"
             print("Default detailed CSV excludes all sixteen sensitive item IDs", flush=True)
         native_check("18-permissions-csv-native", native_permissions_csv)
-        def native_permissions_full():
-            native_permissions_default()
+        def native_collection_level(label):
+            # Select from the smaller PC table before returning to Network.
+            window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
             level = window.child_window(auto_id="collection-level", control_type="ComboBox")
-            level.wait("enabled", timeout=15)
-            control = level.wrapper_object()
+            level.wait("enabled", timeout=30)
             from pywinauto.keyboard import send_keys
-            control.set_focus()
-            if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
-                control.iface_expand_collapse.Expand()
-            send_keys("{END}{ENTER}", pause=0.2)
-            assert level.wrapper_object().iface_value.CurrentValue == "Full"
+            for attempt in range(3):
+                control = level.wrapper_object()
+                if control.iface_value.CurrentValue == label:
+                    return
+                window.set_focus()
+                control.set_focus()
+                try:
+                    control.select(label)
+                except (IndexError, COMError):
+                    pass
+                time.sleep(0.5)
+                control = level.wrapper_object()
+                if control.iface_value.CurrentValue == label:
+                    return
+                control.set_focus()
+                if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
+                    control.iface_expand_collapse.Expand()
+                time.sleep(0.3)
+                keys = "{END}" if label == "Full" else "{HOME}{DOWN}"
+                send_keys(keys + "{ENTER}", pause=0.2)
+                time.sleep(0.5)
+                if level.wrapper_object().iface_value.CurrentValue == label:
+                    return
+            raise AssertionError("Collection level selection failed: " + label)
+        def native_permissions_full():
+            native_collection_level("Full")
+            native_permissions_default()
             native_collect("Network")
             native_permissions_default()
             window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
@@ -505,6 +527,7 @@ try:
         native_check("19-permissions-full-native", native_permissions_full)
         def native_permission_revocation_csv():
             global sensitive_phase, sensitive_stage
+            native_collection_level("Standard")
             native_mode("詳細CSV（従来形式）")
             native_permissions_default()
             sensitive_phase = True
