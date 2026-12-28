@@ -179,10 +179,20 @@ fn registry_string(subkey: windows::core::PCWSTR, value: windows::core::PCWSTR) 
     if result != ERROR_SUCCESS {
         return None;
     }
-    let units = (bytes as usize / 2).saturating_sub(1).min(buffer.len());
-    let text = String::from_utf16_lossy(&buffer[..units])
-        .trim()
-        .to_string();
+    decode_registry_string(&buffer, bytes)
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn decode_registry_string(buffer: &[u16], bytes: u32) -> Option<String> {
+    if !bytes.is_multiple_of(2) {
+        return None;
+    }
+    let units = buffer.get(..(bytes as usize / 2))?;
+    let content = units.strip_suffix(&[0])?;
+    if content.contains(&0) {
+        return None;
+    }
+    let text = String::from_utf16(content).ok()?.trim().to_owned();
     (!text.is_empty()).then_some(text)
 }
 #[cfg(not(target_os = "windows"))]
@@ -602,6 +612,18 @@ pub fn platform_status() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn registry_strings_require_valid_length_and_termination() {
+        let data = [65, 66, 0];
+        assert_eq!(decode_registry_string(&data, 6).as_deref(), Some("AB"));
+        assert_eq!(decode_registry_string(&data, 8), None);
+        assert_eq!(decode_registry_string(&data, 5), None);
+        assert_eq!(decode_registry_string(&data, 4), None);
+        assert_eq!(decode_registry_string(&data, 0), None);
+        assert_eq!(decode_registry_string(&[65, 0, 66, 0], 8), None);
+        assert_eq!(decode_registry_string(&[0xd800, 0], 4), None);
+    }
+
     #[test]
     fn unix_timestamp_conversion_is_stable() {
         assert_eq!(
