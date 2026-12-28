@@ -392,6 +392,30 @@ try:
             assert statuses, "Application did not report overwrite rejection"
             print("Existing test CSV preserved after overwrite confirmation", flush=True)
         native_check("14-no-overwrite-native", native_no_overwrite)
+        def native_collect_all():
+            import re
+            native_mode("日本語CSV")
+            window.child_window(title="PC情報", control_type="TabItem").wrapper_object().click_input()
+            native_button("一括調査")
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
+                statuses = [w.window_text() for w in window.descendants()
+                            if "一括調査 完了" in w.window_text() or "を調査中" in w.window_text()]
+                print(f"Batch collection status: {statuses[:12]}", flush=True)
+                for status in statuses:
+                    if "一括調査 完了" not in status:
+                        continue
+                    assert "失敗" not in status, status
+                    match = re.search(r"完了\s+(\d+)\s*件（エラー・一部取得など\s+(\d+)\s*件）", status)
+                    assert match is not None, status
+                    assert int(match.group(1)) > 0, status
+                    window.child_window(auto_id="collect-all", control_type="Button").wait("enabled", timeout=30)
+                    window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
+                    print(f"Batch collection completed: {match.group(1)} rows, {match.group(2)} incomplete", flush=True)
+                    return
+                time.sleep(2)
+            raise AssertionError("Batch collection completion not detected")
+        native_check("15-collect-all-native", native_collect_all)
         # Native suite is complete; do not enter the unavailable CDP backend.
         raise SystemExit(0)
     with sync_playwright() as p:
