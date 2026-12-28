@@ -535,6 +535,19 @@ mod tests {
     }
 
     #[test]
+    fn detailed_csv_preserves_status_contract() {
+        let metadata = builtin_registry().unwrap();
+        let items = [sample_item(TypedValue::String("Windows 11".into()))];
+        let bytes = export_with_mode(&items, &metadata, "detail").unwrap();
+        let mut reader = csv::Reader::from_reader(&bytes[3..]);
+        let headers = reader.headers().unwrap().clone();
+        assert_eq!(headers.iter().collect::<Vec<_>>(), HEADERS);
+        let row = reader.records().next().unwrap().unwrap();
+        let status_index = headers.iter().position(|name| name == "Status").unwrap();
+        assert_eq!(row.get(status_index), Some("Success"));
+    }
+
+    #[test]
     fn protects_formula_like_string_values() {
         let metadata = builtin_registry().unwrap();
         let bytes =
