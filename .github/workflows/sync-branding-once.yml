@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   sync:
-    if: github.event.head_commit.message == 'ci: synchronize verified Fluent W Windows icons once'
+    if: >-
+      github.event.head_commit.message == 'ci: synchronize verified Fluent W Windows icons once'
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
