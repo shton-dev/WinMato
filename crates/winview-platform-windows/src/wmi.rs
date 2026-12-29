@@ -120,10 +120,18 @@ mod windows_impl {
             if device.StateFlags.0 & 1 == 0 {
                 continue;
             }
+            // EnumDisplaySettingsW requires a nonempty NUL-terminated device name.
+            if device.DeviceName[0] == 0 || !device.DeviceName.contains(&0) {
+                modes.push(DisplayMode { index, mode: None });
+                continue;
+            }
             let mut mode = DEVMODEW {
                 dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+                dmDriverExtra: 0,
                 ..Default::default()
             };
+            // SAFETY: DeviceName is terminated within its live array; mode has
+            // the required size and requests no additional driver-private bytes.
             let ok = unsafe {
                 EnumDisplaySettingsW(
                     PCWSTR(device.DeviceName.as_ptr()),
