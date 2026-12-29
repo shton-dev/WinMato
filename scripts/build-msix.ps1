@@ -1,7 +1,13 @@
 param(
     [string]$Executable = "target/release/winview-app.exe",
     [string]$Output = "target/msix/WinView-Tool.msix",
-    [switch]$TestUpgrade
+    [switch]$TestUpgrade,
+    [switch]$Store,
+    [string]$PackageName,
+    [string]$Publisher,
+    [string]$PublisherDisplayName,
+    [string]$DisplayName,
+    [string]$StoreVersion
 )
 $ErrorActionPreference = "Stop"
 $exe = (Resolve-Path $Executable).Path
@@ -13,6 +19,30 @@ if ($TestUpgrade) {
     $version = [version]::new($version.Major, $version.Minor, ($version.Build + 1))
 }
 $packageVersion = "$($version.Major).$($version.Minor).$($version.Build).0"
+if ($Store) {
+    if ($TestUpgrade) { throw "Store and TestUpgrade cannot be combined" }
+    foreach ($value in @($PackageName, $Publisher, $PublisherDisplayName, $DisplayName, $StoreVersion)) {
+        if ([string]::IsNullOrWhiteSpace($value)) { throw "Store mode requires all Partner Center identity fields and StoreVersion" }
+    }
+    if ($PackageName -notmatch '^[A-Za-z0-9.-]{3,50}$' -or $PackageName -eq 'WinViewTool.Development' -or $Publisher -eq 'CN=WinViewTool Development') {
+        throw "Invalid or development package identity"
+    }
+    if ($StoreVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\.0$') { throw "Expected four-part Store version ending in .0" }
+    $v = [version]$StoreVersion
+    if ($v.Major -lt 1 -or $v.Major -gt 65535 -or $v.Minor -gt 65535 -or $v.Build -gt 65535) { throw "Store version component out of range" }
+    $packageVersion = $v.ToString()
+    if (-not $PSBoundParameters.ContainsKey('Output')) { $Output = "target/msix/WinView-Tool-store.msix" }
+} else {
+    if ($PackageName -or $Publisher -or $PublisherDisplayName -or $DisplayName -or $StoreVersion) { throw "Store identity arguments require -Store" }
+    $PackageName = "WinViewTool.Development"
+    $Publisher = "CN=WinViewTool Development"
+    $PublisherDisplayName = "WinView Tool Development"
+    $DisplayName = "WinView Tool Development"
+}
+$PackageName = [System.Security.SecurityElement]::Escape($PackageName)
+$Publisher = [System.Security.SecurityElement]::Escape($Publisher)
+$PublisherDisplayName = [System.Security.SecurityElement]::Escape($PublisherDisplayName)
+$DisplayName = [System.Security.SecurityElement]::Escape($DisplayName)
 $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
 $makeAppx = Get-ChildItem $sdk -Filter MakeAppx.exe -Recurse -File |
     Where-Object { $_.Directory.Name -eq "x64" } |
@@ -49,10 +79,10 @@ try {
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
  IgnorableNamespaces="uap rescap">
-  <Identity Name="WinViewTool.Development" Publisher="CN=WinViewTool Development" Version="$packageVersion" ProcessorArchitecture="x64" />
+  <Identity Name="$PackageName" Publisher="$Publisher" Version="$packageVersion" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>WinView Tool Development</DisplayName>
-    <PublisherDisplayName>WinView Tool Development</PublisherDisplayName>
+    <DisplayName>$DisplayName</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>
     <Logo>Assets\Logo50.png</Logo>
   </Properties>
   <Dependencies>
@@ -61,7 +91,7 @@ try {
   <Resources><Resource Language="ja-jp" /></Resources>
   <Applications>
     <Application Id="WinView" Executable="winview-app.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="WinView Tool Development" Description="Windows system information tool"
+      <uap:VisualElements DisplayName="$DisplayName" Description="Windows system information tool"
        Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png" BackgroundColor="transparent" />
     </Application>
   </Applications>
