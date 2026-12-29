@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="fluent-w" gradientUnits="userSpaceOnUse" x1="12" y1="26" x2="88" y2="76">
+      <stop offset="0" stop-color="#63E6E2"/>
+      <stop offset="1" stop-color="#3674FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="96" height="96" rx="20" fill="#111827"/>
+  <path d="M17 28 L33 73 L50 39 L67 73 L83 28" fill="none" stroke="url(#fluent-w)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
