@@ -479,19 +479,28 @@ async fn export_csv(
             .map_err(|error| {
                 format!("ファイルを作成できません。既存ファイルは上書きしません: {error}")
             })?;
-        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
-            drop(file);
-            if std::fs::remove_file(&path).is_err() {
-                return Err(format!(
-                    "CSVの書き込みに失敗し、不完全なファイルを削除できませんでした: {error}"
-                ));
-            }
-            return Err(format!("CSVの書き込みに失敗しました: {error}"));
-        }
+        let written = file.write_all(&bytes).and_then(|()| file.sync_all());
+        drop(file);
+        finish_csv_write(written, || std::fs::remove_file(&path))?;
         Ok(Some(path.display().to_string()))
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+fn finish_csv_write(
+    written: std::io::Result<()>,
+    cleanup: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
+    if let Err(error) = written {
+        if cleanup().is_err() {
+            return Err(format!(
+                "CSVの書き込みに失敗し、不完全なファイルを削除できませんでした: {error}"
+            ));
+        }
+        return Err(format!("CSVの書き込みに失敗しました: {error}"));
+    }
+    Ok(())
 }
 
 fn inventory_filename(company: &str, user: &str, pc: &str) -> String {
@@ -563,6 +572,34 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn csv_success_does_not_attempt_cleanup() {
+        assert!(finish_csv_write(Ok(()), || panic!("unexpected cleanup")).is_ok());
+    }
+
+    #[test]
+    fn csv_write_failure_attempts_cleanup() {
+        let called = std::cell::Cell::new(false);
+        let error = finish_csv_write(Err(std::io::Error::other("test write failure")), || {
+            called.set(true);
+            Ok(())
+        })
+        .unwrap_err();
+        assert!(called.get());
+        assert!(error.contains("CSVの書き込みに失敗しました"));
+        assert!(error.contains("test write failure"));
+    }
+
+    #[test]
+    fn csv_cleanup_failure_is_reported() {
+        let error = finish_csv_write(Err(std::io::Error::other("test write failure")), || {
+            Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+        })
+        .unwrap_err();
+        assert!(error.contains("不完全なファイルを削除できませんでした"));
+        assert!(error.contains("test write failure"));
+    }
 
     #[test]
     fn export_resolves_original_values() {
