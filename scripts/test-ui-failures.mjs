@@ -147,3 +147,38 @@ test("permission sync failure clears all local grants and sensitive results", as
   assert.equal(ui.run('resultsByCategory.get("network").map(item => item.item_id).join(",")'), "network_adapter_name");
   assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
 });
+
+test("in-flight collection cannot restore revoked data or hide restart warning", async () => {
+  let fail = false;
+  let release;
+  const ui = setup(async (command, args) => {
+    if (command === "set_network_permission") {
+      if (fail) throw new Error("test sync failure");
+      return args.enabled;
+    }
+    if (command === "item_labels") return {};
+    if (command === "collect_category") return new Promise(resolve => { release = resolve; });
+    throw new Error("Unexpected command");
+  });
+  await flush();
+  ui.run('setCategory("network")');
+  ui.inputs[0].checked = true;
+  ui.run('queuePermissionUpdate("addresses", true)');
+  await flush();
+  const pending = ui.run('collect(["network"])');
+  await flush();
+  assert.equal(typeof release, "function");
+  fail = true;
+  ui.run("revokePermission(permissionInputs[0])");
+  await flush();
+  release([{
+    category_id: "network", item_id: "ipv4_address", instance_id: null,
+    value: { type: "string", value: "test" }, status: "success",
+    source: "test", collected_at: "", duration_ms: null, error: null,
+  }]);
+  await pending;
+  assertBlocked(ui);
+  assert.equal(ui.run('resultsByCategory.get("network").length'), 0);
+  assert.equal(ui.element("#runtime-status").dataset.state, "error");
+  assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
+});
