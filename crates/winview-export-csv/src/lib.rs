@@ -1,4 +1,7 @@
 //! CSV Schema・値変換・安全なCSV生成を担当する。
+
+#![forbid(unsafe_code)]
+
 use winview_core::{CollectedItem, MetadataRegistry, TypedValue};
 
 const HEADERS: &[&str] = &[
