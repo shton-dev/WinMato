@@ -508,7 +508,10 @@ fn inventory_filename(company: &str, user: &str, pc: &str) -> String {
                         ch
                     }
                 })
-                .take(40)
+                .scan(0, |units, ch| {
+                    *units += ch.len_utf16();
+                    (*units <= 40).then_some(ch)
+                })
                 .collect::<String>()
                 .trim_matches(|ch: char| ch.is_whitespace() || ch == '.')
                 .to_owned()
@@ -657,6 +660,9 @@ mod tests {
         assert_eq!(inventory_filename("", "", "CON"), "_CON.csv");
         assert_eq!(inventory_filename("", "", "CON .txt"), "_CON .txt.csv");
         assert_eq!(inventory_filename("A/B", "", "PC:1"), "A_B_PC_1.csv");
+        let long = "😀".repeat(40);
+        let filename = inventory_filename(&long, &long, &long);
+        assert_eq!(filename.encode_utf16().count(), 126);
     }
 
     #[test]
