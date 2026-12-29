@@ -24,20 +24,24 @@ $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
     Copy-Item $exe "$stage/winview-app.exe"
+    $logos = @{
+        44 = "Square44x44Logo.png"
+        50 = "StoreLogo.png"
+        150 = "Square150x150Logo.png"
+    }
     Add-Type -AssemblyName System.Drawing
-    # Temporary development assets; replace with approved branding before submission.
     foreach ($size in @(44, 50, 150)) {
-        $bitmap = [System.Drawing.Bitmap]::new($size, $size)
-        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        $source = Join-Path "src-tauri/icons" $logos[$size]
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Missing branding asset: $source. Run npm run tauri -- icon assets/branding/icon.svg first."
+        }
+        $image = [System.Drawing.Image]::FromFile((Resolve-Path $source).Path)
         try {
-            $graphics.Clear([System.Drawing.Color]::FromArgb(30, 64, 175))
-            $pen = [System.Drawing.Pen]::new([System.Drawing.Color]::White, [float]($size / 16))
-            try {
-                $graphics.DrawRectangle($pen, [float]($size*.2), [float]($size*.2), [float]($size*.6), [float]($size*.45))
-                $graphics.DrawLine($pen, [float]($size*.5), [float]($size*.65), [float]($size*.5), [float]($size*.8))
-            } finally { $pen.Dispose() }
-            $bitmap.Save("$stage/Assets/Logo$size.png", [System.Drawing.Imaging.ImageFormat]::Png)
-        } finally { $graphics.Dispose(); $bitmap.Dispose() }
+            if ($image.Width -ne $size -or $image.Height -ne $size) {
+                throw "Invalid branding asset dimensions: $source"
+            }
+        } finally { $image.Dispose() }
+        Copy-Item -LiteralPath $source -Destination "$stage/Assets/Logo$size.png"
     }
     @"
 <?xml version="1.0" encoding="utf-8"?>
