@@ -51,6 +51,9 @@ jobs:
       - name: Fluent Wアイコンを生成
         run: npm run tauri -- icon assets/branding/icon.svg
 
+      - name: UI異常系テスト
+        run: node --test scripts/test-ui-failures.mjs
+
       - name: Rustコード整形
         run: cargo fmt --all -- --check
 
