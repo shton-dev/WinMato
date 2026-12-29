@@ -396,6 +396,12 @@ async fn export_csv(
         let (items, revisions) = {
             let session = session_guard()?;
             let items = resolve_export_items(keys, &session.items)?;
+            if items
+                .iter()
+                .any(|item| !session.still_allowed(item, &session.revisions))
+            {
+                return Err("保存対象の取得許可が変更されました".into());
+            }
             (items, session.revisions)
         };
         for item in &items {
@@ -475,7 +481,11 @@ async fn export_csv(
             })?;
         if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
             drop(file);
-            let _ = std::fs::remove_file(&path);
+            if std::fs::remove_file(&path).is_err() {
+                return Err(format!(
+                    "CSVの書き込みに失敗し、不完全なファイルを削除できませんでした: {error}"
+                ));
+            }
             return Err(format!("CSVの書き込みに失敗しました: {error}"));
         }
         Ok(Some(path.display().to_string()))
