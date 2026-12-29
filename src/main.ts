@@ -204,7 +204,7 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
   permissionUpdates = permissionUpdates.then(async () => {
     try {
       // A request invalidated before the native prompt must not grant permission.
-      if (enabled && (revisions.get(group) ?? 0) !== revision) return;
+      if (enabled && (permissionSyncFailed || (revisions.get(group) ?? 0) !== revision)) return;
       const approved = await invoke<boolean>("set_network_permission", { group, enabled });
       if (enabled && !approved && (revisions.get(group) ?? 0) === revision) {
         const input = permissionInputs.find(input => input.value === group);
@@ -215,13 +215,15 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
       }
     } catch {
       permissionSyncFailed = true;
-      if (enabled) {
-        const input = permissionInputs.find(input => input.value === group);
-        if (input) {
-          revokePermission(input);
-          renderResults();
-        }
+      // A failed synchronization makes every local grant untrustworthy.
+      for (const input of permissionInputs) {
+        input.checked = false;
+        revisions.set(input.value, (revisions.get(input.value) ?? 0) + 1);
       }
+      const stored = resultsByCategory.get("network");
+      if (stored) resultsByCategory.set("network", stored.filter(item => !groupForItem.has(item.item_id)));
+      search.value = "";
+      renderResults();
       if (status) {
         status.textContent = "取得許可を同期できません。アプリを再起動してください。";
         status.dataset.state = "error";
