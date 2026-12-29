@@ -418,6 +418,8 @@ async function collect(categories: string[]): Promise<void> {
         failures.push(`${title}（${String(error)}）`);
       }
       if (currentCategory === category) renderResults();
+      // Preserve the restart warning and do not start another collection after a sync failure.
+      if (permissionSyncFailed) return;
     }
     const scope = categories.length > 1 ? "一括調査" : categoryInfo[categories[0]].title;
     status.textContent = `${scope} ${failures.length === categories.length ? "失敗" : failures.length ? "一部失敗" : "完了"}　${total} 件（エラー・一部取得など ${incomplete} 件）` +
