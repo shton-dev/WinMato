@@ -1,6 +1,8 @@
 //! カテゴリ別Collector実装。
 //! Collectorは取得対象の選定とProvider呼び出しを担当し、Windows APIの詳細を持たない。
 
+#![forbid(unsafe_code)]
+
 pub mod cpu;
 pub mod network;
 pub mod pc;
