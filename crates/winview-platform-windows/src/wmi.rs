@@ -28,6 +28,11 @@ const ITEMS: &[&str] = &[
     "system_hypervisor",
 ];
 
+#[cfg(any(target_os = "windows", test))]
+fn valid_display_device_name(name: &[u16]) -> bool {
+    name.first().is_some_and(|&first| first != 0) && name.contains(&0)
+}
+
 #[cfg(target_os = "windows")]
 mod windows_impl {
     use serde::Deserialize;
@@ -121,7 +126,7 @@ mod windows_impl {
                 continue;
             }
             // EnumDisplaySettingsW requires a nonempty NUL-terminated device name.
-            if device.DeviceName[0] == 0 || !device.DeviceName.contains(&0) {
+            if !super::valid_display_device_name(&device.DeviceName) {
                 modes.push(DisplayMode { index, mode: None });
                 continue;
             }
@@ -704,6 +709,13 @@ impl Provider for WmiHardwareProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn display_device_name_requires_nonempty_terminated_buffer() {
+        assert!(valid_display_device_name(&[65, 0, 0]));
+        assert!(!valid_display_device_name(&[65, 66]));
+        assert!(!valid_display_device_name(&[0, 65]));
+        assert!(!valid_display_device_name(&[]));
+    }
     #[test]
     fn parses_dmtf_datetime_with_utc_offset() {
         assert_eq!(
