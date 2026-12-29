@@ -100,6 +100,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Fluent Wアイコンを生成
         run: npm run tauri -- icon assets/branding/icon.svg
+      - name: MSIX引数の異常系テスト
+        shell: powershell
+        run: ./scripts/test-msix-arguments.ps1
       - name: 開発検証用MSIXを生成
         shell: powershell
         run: ./scripts/build-msix.ps1
