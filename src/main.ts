@@ -40,7 +40,7 @@ app.innerHTML = `
         <h1>WinView Tool</h1>
         <p class="subtitle">Windows総合調査ツール</p>
       </div>
-      <span class="version">0.1.0-alpha.1</span>
+      <span class="version" title="Alpha版：現在はPC情報・CPU・Networkに対応">0.1.0-alpha.1</span>
     </header>
 
     <section class="toolbar" aria-label="調査カテゴリ">
@@ -191,6 +191,8 @@ let isExporting = false;
 const revisions = new Map<string, number>();
 let permissionUpdates = Promise.resolve();
 let permissionSyncFailed = false;
+let isInitializing = true;
+let initializationFailed = false;
 let pendingPermissionGrants = 0;
 
 function queuePermissionUpdate(group: string, enabled: boolean): void {
@@ -376,7 +378,7 @@ function setCategory(category: string): void {
 }
 
 async function collect(categories: string[]): Promise<void> {
-  if (!button || !status || isCollecting || isExporting || pendingPermissionGrants > 0 || permissionSyncFailed) return;
+  if (!button || !status || isCollecting || isExporting || pendingPermissionGrants > 0 || permissionSyncFailed || isInitializing || initializationFailed) return;
   isCollecting = true;
   const level = levelSelect?.value ?? "standard";
   const initial = grantedPermissions();
@@ -416,7 +418,7 @@ async function collect(categories: string[]): Promise<void> {
       if (currentCategory === category) renderResults();
     }
     const scope = categories.length > 1 ? "一括調査" : categoryInfo[categories[0]].title;
-    status.textContent = `${scope} 完了　${total} 件（エラー・一部取得など ${incomplete} 件）` +
+    status.textContent = `${scope} ${failures.length === categories.length ? "失敗" : failures.length ? "一部失敗" : "完了"}　${total} 件（エラー・一部取得など ${incomplete} 件）` +
       (failures.length ? `　失敗　${failures.join("、")}` : "");
     status.dataset.state = failures.length ? "error" : incomplete ? "working" : "success";
   } finally {
@@ -427,11 +429,11 @@ async function collect(categories: string[]): Promise<void> {
 
 function updateExportButton(): void {
   const confirming = pendingPermissionGrants > 0;
-  const busy = isCollecting || isExporting || confirming || permissionSyncFailed;
+  const busy = isCollecting || isExporting || confirming || permissionSyncFailed || isInitializing || initializationFailed;
   if (button) button.disabled = busy;
   collectAllButton.disabled = busy;
   if (levelSelect) levelSelect.disabled = busy;
-  for (const input of permissionInputs) input.disabled = isExporting || confirming || permissionSyncFailed || (isCollecting && !input.checked);
+  for (const input of permissionInputs) input.disabled = isExporting || confirming || permissionSyncFailed || isInitializing || initializationFailed || (isCollecting && !input.checked);
   for (const tab of tabs) tab.disabled = isExporting || confirming;
   for (const control of [search, statusFilter, networkFilter, csvScope, csvMode]) control.disabled = isExporting;
   csvScope.disabled = isExporting || csvMode.value === "inventory";
@@ -442,7 +444,7 @@ function updateExportButton(): void {
 }
 
 async function exportResults(): Promise<void> {
-  if (!exportButton || isExporting || isCollecting || pendingPermissionGrants > 0 || permissionSyncFailed) return;
+  if (!exportButton || isExporting || isCollecting || pendingPermissionGrants > 0 || permissionSyncFailed || isInitializing || initializationFailed) return;
   const allItems = csvMode.value !== "inventory" && csvScope.value === "visible" ? visibleItems() : [...resultsByCategory.values()].flat();
   if (allItems.length === 0) return;
 
@@ -509,8 +511,10 @@ button?.addEventListener("click", () => void collect([currentCategory]));
 collectAllButton.addEventListener("click", () => void collect(Object.keys(categoryInfo)));
 exportButton?.addEventListener("click", () => void exportResults());
 
+updateExportButton();
 if (status) {
-  void invoke<Record<string, string>>("item_labels")
+  void waitForPermissionUpdates()
+    .then(() => invoke<Record<string, string>>("item_labels"))
     .then(names => {
       labels = names;
       renderResults();
@@ -520,7 +524,14 @@ if (status) {
       }
     })
     .catch(() => {
-      status.textContent = "項目名を読み込めませんでした。Tauriアプリとして起動してください。";
-      status.dataset.state = "error";
+      initializationFailed = true;
+      if (!permissionSyncFailed) {
+        status.textContent = "初期化に失敗しました。Tauriアプリを再起動してください。";
+        status.dataset.state = "error";
+      }
+    })
+    .finally(() => {
+      isInitializing = false;
+      updateExportButton();
     });
 }
