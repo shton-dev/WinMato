@@ -51,6 +51,25 @@ jobs:
       - name: Fluent Wアイコンを生成
         run: npm run tauri -- icon assets/branding/icon.svg
 
+      - name: 登録済みWindowsアイコンとの一致を確認
+        shell: pwsh
+        run: |
+          $paths = @(
+            'src-tauri/icons/icon.ico',
+            'src-tauri/icons/32x32.png',
+            'src-tauri/icons/128x128.png',
+            'src-tauri/icons/128x128@2x.png',
+            'src-tauri/icons/Square44x44Logo.png',
+            'src-tauri/icons/StoreLogo.png',
+            'src-tauri/icons/Square150x150Logo.png'
+          )
+          foreach ($path in $paths) {
+            git ls-files --error-unmatch -- $path | Out-Null
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing tracked icon: $path" }
+          }
+          git diff --exit-code -- $paths
+          if ($LASTEXITCODE -ne 0) { throw 'Committed icons differ from generated branding assets' }
+
       - name: 生成済みWindowsアイコンを保存
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
