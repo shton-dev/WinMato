@@ -246,3 +246,28 @@ test("collection rejects a response belonging to another category", async () => 
   assert.equal(ui.element("#runtime-status").dataset.state, "error");
   assert.match(ui.element("#runtime-status").textContent, /調査結果のカテゴリが不正/);
 });
+
+test("sync failure attempts to revoke every backend permission without reopening operations", async () => {
+  let failNext = false;
+  const revocations = [];
+  const ui = setup(async (command, args) => {
+    if (command === "item_labels") return {};
+    if (command === "set_network_permission") {
+      if (failNext) {
+        failNext = false;
+        throw new Error("test sync failure");
+      }
+      if (!args.enabled) revocations.push(args.group);
+      return args.enabled;
+    }
+    throw new Error("Unexpected command");
+  });
+  await flush();
+  revocations.length = 0;
+  failNext = true;
+  ui.run('queuePermissionUpdate("addresses", false)');
+  await flush();
+  assert.deepEqual(revocations.sort(), ui.inputs.map(input => input.value).sort());
+  assertBlocked(ui);
+  assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
+});
