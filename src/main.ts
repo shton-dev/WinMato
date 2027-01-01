@@ -480,7 +480,7 @@ async function exportResults(): Promise<void> {
       status.dataset.state = savedPath ? "success" : "working";
     }
   } catch (error) {
-    if (status) {
+    if (status && !permissionSyncFailed) {
       status.textContent = `CSV保存に失敗しました: ${String(error)}`;
       status.dataset.state = "error";
     }
