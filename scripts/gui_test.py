@@ -612,4 +612,11 @@ finally:
             app.wait()
     finally:
         log.close()
-        private_workspace.cleanup()
+        for attempt in range(30):
+            try:
+                private_workspace.cleanup()
+                break
+            except PermissionError:
+                if attempt == 29:
+                    raise RuntimeError("GUI temporary workspace cleanup failed") from None
+                time.sleep(1)
