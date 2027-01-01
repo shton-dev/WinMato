@@ -56,6 +56,10 @@ if ($PSBoundParameters.ContainsKey('ThirdPartyNotices')) {
         ($notice.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Invalid third-party notices file"
     }
+    if ($SubmissionCandidate -and
+        (Get-Content -LiteralPath $notice.FullName -TotalCount 1) -eq 'WINMATO-NOTICES-DRAFT-NOT-FOR-DISTRIBUTION') {
+        throw "Unreviewed third-party notices draft"
+    }
 }
 if ($SubmissionCandidate -and -not $PSBoundParameters.ContainsKey('Output')) {
     $Output = "target/msix/WinMato-submission-candidate.msix"

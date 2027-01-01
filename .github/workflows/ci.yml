@@ -85,6 +85,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: ライセンス通知草案スクリプトの構文検査
+        run: node --check scripts/prepare-notices-draft.mjs
+
       - name: 第三者ライセンス確認資料を生成
         run: node scripts/collect-license-inventory.mjs
 

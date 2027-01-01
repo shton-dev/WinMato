@@ -54,6 +54,16 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 [要確認8件の追加調査](third-party-license-review.md) を参照。上流の該当版、配布物への含有、必要な通知・ソース提供条件を確認する。
 
+### 通知文書の草案作成
+
+本文収集で表示されたディレクトリを指定する。
+
+```powershell
+node scripts/prepare-notices-draft.mjs "target/release-review/license-texts-XXXXXX"
+```
+
+上流の固定リビジョンから確認済みライセンスを取得するため、このローカル開発用処理のみネットワーク接続を必要とする。WinMato本体は変更しない。草案の内容を確認し、必要な本文と著作権表示を過不足なくまとめた正式文書を別途作成する。先頭に草案マーカーを持つファイルは提出候補モードで拒否する。マーカーの検査だけで法的適合性を保証することはできない。
+
 ## WebView2
 
 現状の手動MSIX生成はWebView2を同梱しない。Windows 11ではEvergreen RuntimeがOSの一部として提供される。対象とするWindows 10・Server・管理環境では利用可能なランタイム、サポート範囲、起動時の挙動を別々に確認する。欠落環境の扱いは未決定。App Installer向け依存宣言をそのままStore対応とみなさない。自動ダウンロードや設定変更をアプリへ追加していない。

@@ -43,7 +43,9 @@ try {
     Assert-Rejected $arguments "Third-party notices file missing"
     [IO.File]::WriteAllBytes($fixture, [byte[]]@())
     Assert-Rejected $arguments "Invalid third-party notices file"
+    [IO.File]::WriteAllText($fixture, 'WINMATO-NOTICES-DRAFT-NOT-FOR-DISTRIBUTION')
+    Assert-Rejected $arguments "Unreviewed third-party notices draft"
 } finally {
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Force }
 }
-Write-Host "MSIX argument validation: 13 cases passed"
+Write-Host "MSIX argument validation: 14 cases passed"

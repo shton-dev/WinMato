@@ -39,3 +39,11 @@
 | webview2-com-sys | [edc2caf](https://github.com/wravery/webview2-rs/tree/edc2caf886175ccaebe86078c9cfe1ae2a187328) | true | false |
 
 ワークスペース全体のmetadataとは別に、winmato-app を起点としたWindows x64向け cargo tree の normal,build と normal,no-proc-macro を集計する。ロックファイルのSHA-256と名前・バージョンのみを保存し、ローカルパスを保存しない。Cargo公式資料はこのグラフがビルドの概略であり、完全な一致を保証しないと説明している。生成済みコード、ビルド時の同梱資産、静的ライブラリ、実際のリンク結果は別途確認する。名前・バージョンが同一でソースが異なる場合は区別できない。次回CIで新規処理を検証する。
+
+## 2027-01-01 上流ファイルとアプリ依存グラフの再確認
+
+28e606d の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53134819693) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53134819706) は全5ジョブ成功。通常依存（proc-macro除外）候補は alloc-stdlib, webview2-com, webview2-com-sys の3件。selectors, tauri-plugin, webview2-com-macros は同グラフに含まれないが、生成コード・静的リンク等の配布条件は別途確認する。
+
+今回、各上流コミットのディレクトリ一覧を取得し、alloc-stdlib、tauri-plugin、WebView2関連のルートライセンスを特定した。alloc-stdlib のBSD本文とtauri-plugin・webview2-rsのMIT本文を取得し著作権表示の存在を確認した。selectorsの対象コミットではルートとselectorsディレクトリにライセンスファイルが見つからなかった。WebView2 bindingsのbuild.rsにはローダー関連ファイルの処理がある。SDK由来の再配布条件は未確定。
+
+ローカル専用の prepare-notices-draft.mjs に確認済みの上流ファイル位置・コミット・Git blob識別子5件を固定し、原文コピーと照合可能な草案を生成する。ロックファイル・原文SHA-256・上流Git blobを検証する。通常CIではネットワーク取得も本文出力も実施せず構文検査だけを行う。公開前に実際の配布範囲、ライセンス選択、標準ライブラリ、MPL、SDK条件を確認し、正式文書を確定する。
