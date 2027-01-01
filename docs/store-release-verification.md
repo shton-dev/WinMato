@@ -44,7 +44,7 @@ CargoのWindows向け解決グラフ（normal/build候補）とnpmのロック�
 node scripts/collect-license-inventory.mjs --collect-texts
 ```
 
-新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。公開CIでは本文収集モードを使わない。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
+新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。通常の公開成果物には本文を含めない。mainのCIでは一時的に本文収集・草案生成を実行し、検査後に専用ディレクトリを削除する。その後に通常のJSON集計を再生成する。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
 
 権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-SubmissionCandidate -ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
 
@@ -63,6 +63,12 @@ node scripts/prepare-notices-draft.mjs "target/release-review/license-texts-XXXX
 ```
 
 上流の固定リビジョンから確認済みライセンスを取得するため、このローカル開発用処理のみネットワーク接続を必要とする。WinMato本体は変更しない。草案の内容を確認し、必要な本文と著作権表示を過不足なくまとめた正式文書を別途作成する。先頭に草案マーカーを持つファイルは提出候補モードで拒否する。マーカーの検査だけで法的適合性を保証することはできない。
+
+### CIによる草案検証
+
+main のWindows CIに草案生成の統合テストを追加した。固定した上流5ファイルのGit blob照合、草案マーカーと未解決項目の存在、ロックハッシュ不一致・本文改変時の拒否を検査する。本文と草案は成果物に含めず、生成ディレクトリは終了時に削除する。ネットワーク取得に失敗した場合も検査失敗となる。これは法的レビューや提出承認ではない。
+
+2027-01-01: 24e8e70 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53136138275) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53136138133) は全5ジョブ成功。新しい統合テストは次のCIで検証する。
 
 ## WebView2
 

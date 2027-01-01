@@ -88,6 +88,11 @@ jobs:
       - name: ライセンス通知草案スクリプトの構文検査
         run: node --check scripts/prepare-notices-draft.mjs
 
+      - name: ライセンス草案生成・ハッシュ照合テスト
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: node scripts/test-license-draft.mjs
+
       - name: 第三者ライセンス確認資料を生成
         run: node scripts/collect-license-inventory.mjs
 
