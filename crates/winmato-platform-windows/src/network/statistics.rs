@@ -18,6 +18,22 @@ impl Drop for Table {
     }
 }
 
+fn is_counter(id: &str) -> bool {
+    matches!(
+        id,
+        "network_bytes_received"
+            | "network_bytes_sent"
+            | "network_unicast_received"
+            | "network_unicast_sent"
+            | "network_packets_received"
+            | "network_packets_sent"
+            | "network_in_errors"
+            | "network_out_errors"
+            | "network_in_discards"
+            | "network_out_discards"
+    )
+}
+
 fn counter(id: &str, row: &MIB_IF_ROW2) -> Option<u64> {
     match id {
         "network_bytes_received" => Some(row.InOctets),
@@ -44,7 +60,7 @@ pub(super) fn collect(
         .item_ids
         .iter()
         .map(|id| id.as_str())
-        .filter(|id| id.starts_with("network_") && !id.starts_with("network_adapter_"))
+        .filter(|id| is_counter(id))
         .collect();
     if ids.is_empty() {
         return;
@@ -88,14 +104,41 @@ pub(super) fn collect(
         for row in rows {
             let instance = InstanceId::new(format!("interface_{}", row.InterfaceIndex)).unwrap();
             let value = counter(id, row).map(TypedValue::UInt64);
-            items.push(NetworkWmiProvider::make_item(
-                id,
-                Some(instance),
-                value,
-                None,
-                provider,
-                at,
-            ));
+            let detail = value.is_none().then_some("Interface statistics counter overflow");
+            let mut item =
+                NetworkWmiProvider::make_item(id, Some(instance), value, detail, provider, at);
+            if let Some(error) = item.error.as_mut() {
+                error.code = "NETWORK_STATISTICS_COUNTER_OVERFLOW".into();
+                error.domain = ErrorDomain::Internal;
+                error.message_key = "collection.statistics_counter_overflow".into();
+                error.retryable = false;
+            }
+            items.push(item);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn statistics_only_accepts_supported_counters() {
+        assert!(is_counter("network_packets_received"));
+        assert!(!is_counter("network_adapter_name"));
+        assert!(!is_counter("network_unknown"));
+    }
+
+    #[test]
+    fn packet_counter_detects_overflow() {
+        let row = MIB_IF_ROW2 {
+            InUcastPkts: u64::MAX,
+            InNUcastPkts: 1,
+            OutUcastPkts: 2,
+            OutNUcastPkts: 3,
+            ..Default::default()
+        };
+        assert_eq!(counter("network_packets_received", &row), None);
+        assert_eq!(counter("network_packets_sent", &row), Some(5));
     }
 }
