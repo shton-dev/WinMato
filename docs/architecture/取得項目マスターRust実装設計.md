@@ -2,7 +2,7 @@
 
 - 文書ID: WVT-IMPL-003
 - 版数: 1.0
-- 対象: WinView Tool
+- 対象: WinMato
 - 状態: 初期実装
 - 更新日: 2026-12-24
 
