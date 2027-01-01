@@ -169,13 +169,25 @@ try:
         index = ["日本語CSV", "PC管理台帳CSV", "詳細CSV（従来形式）"].index(label)
         for attempt in range(1, 4):
             control = combo.wrapper_object()
-            control.set_focus()
-            if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
-                control.iface_expand_collapse.Expand()
+            if control.iface_expand_collapse.CurrentExpandCollapseState != 0:
+                control.iface_expand_collapse.Collapse()
+            control.click_input()
             time.sleep(0.3)
-            send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=0.2)
-            time.sleep(0.5)
-            selected = combo.wrapper_object().iface_value.CurrentValue
+            if combo.wrapper_object().iface_expand_collapse.CurrentExpandCollapseState == 0:
+                combo.wrapper_object().iface_expand_collapse.Expand()
+            time.sleep(0.3)
+            # Use the nearest endpoint for the first and last options.
+            keys = "{END}" if index == 2 else "{HOME}" + "{DOWN}" * index
+            send_keys(keys + "{ENTER}", pause=0.2)
+            try:
+                wait_for_state(
+                    lambda: combo.wrapper_object().iface_value.CurrentValue == label,
+                    3,
+                    "CSV mode selection not reflected",
+                )
+                return
+            except (AssertionError, RuntimeError):
+                selected = combo.wrapper_object().iface_value.CurrentValue
             print(f"CSV mode attempt {attempt}: match={selected == label}", flush=True)
             if selected == label:
                 return
