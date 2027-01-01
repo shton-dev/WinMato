@@ -247,11 +247,14 @@ impl WmiHardwareProvider {
         }
 
         let timestamp = Self::format_timestamp(utc_seconds as u64);
+        if timestamp.len() != 20 {
+            return None;
+        }
         let fraction = &value[15..21];
         if fraction == "000000" {
             Some(timestamp)
         } else {
-            Some(format!("{}.{fraction}Z", &timestamp[..19]))
+            Some(format!("{}.{fraction}Z", timestamp.strip_suffix('Z')?))
         }
     }
 
@@ -758,6 +761,26 @@ mod tests {
             None
         );
     }
+    #[test]
+    fn dmtf_utc_conversion_respects_supported_year_range() {
+        assert_eq!(
+            WmiHardwareProvider::parse_dmtf_datetime("99991231235959.123456+000"),
+            Some("9999-12-31T23:59:59.123456Z".into())
+        );
+        assert_eq!(
+            WmiHardwareProvider::parse_dmtf_datetime("99991231235959.123456-001"),
+            None
+        );
+        assert_eq!(
+            WmiHardwareProvider::parse_dmtf_datetime("99991231235959.000000-001"),
+            None
+        );
+        assert_eq!(
+            WmiHardwareProvider::parse_dmtf_datetime("19700101000000.000000+001"),
+            None
+        );
+    }
+
     #[test]
     fn battery_status_codes_have_stable_labels() {
         assert_eq!(WmiHardwareProvider::battery_status(3), "fully_charged");
