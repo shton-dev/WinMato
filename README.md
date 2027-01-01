@@ -8,7 +8,7 @@ Windows のシステム情報を収集・確認し、調査結果を CSV 形式�
 >
 > PC情報・CPU・Networkを個別または一括で調査し、結果を検索してCSVに保存できます。NetworkはNIC、IPv4 / IPv6、DNS、DHCP、ゲートウェイ、ルート、インターフェース設定、通信統計、プロキシの設定状態を初期実装しています。Windows実機での動作は検証中です。
 
-Alpha版の提供範囲・公開条件は [リリース準備](docs/alpha-release.md)、データの扱いは [プライバシーポリシー案](PRIVACY.md)、実機検証の手順は [Alpha版実機検証](docs/alpha-manual-test.md) を参照してください。Storeへの提出・公開はPartner Center登録と正式な識別情報の確定まで保留しています。以下の調査カテゴリ・取得項目一覧には将来の実装計画も含まれ、Alpha版で全項目を取得できることを意味しません。
+Alpha版の提供範囲・公開条件は [リリース準備](docs/alpha-release.md)、データの扱いは [プライバシーポリシー案](PRIVACY.md)、実機検証の手順は [Alpha版実機検証](docs/alpha-manual-test.md) を参照してください。Store向けMSIXの生成検証は成功しています。正式な公開候補の確定・ライセンス確認・実機受入・審査は未完了です。現在の公開判定と残作業は [公開判定・引き継ぎ](docs/store-release-handoff.md) を参照してください。以下の調査カテゴリ・取得項目一覧には将来の実装計画も含まれ、Alpha版で全項目を取得できることを意味しません。
 
 ## 目次
 
