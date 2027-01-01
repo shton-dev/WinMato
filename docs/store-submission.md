@@ -31,7 +31,9 @@ The application is a packaged desktop utility built with Tauri and Rust. It uses
 - [ ] 実機受入試験とクリーン環境のWebView2依存確認
 - [ ] キーボード・スクリーンリーダー操作確認
 - [ ] 正式な識別情報とバージョンでStore用MSIXを生成
-- [ ] Windows App Certification Kitで検証
+- [ ] 第三者ライセンスの配布条件・通知文書・WinMato自身のライセンスを確定
+- [ ] 提出候補モードで通知文書を同梱し、正式MSIXの内容を検証
+- [ ] 現行認定要件を確認し、利用可能なWACKで補助検査（非推奨・保守終了）
 - [ ] 掲載画像・ロゴの確認
 - [ ] プライバシーポリシーの問い合わせ先・適用日・公開URL確定
 - [ ] 制限付き権限の説明と審査用手順の確認
@@ -50,3 +52,11 @@ The application is a packaged desktop utility built with Tauri and Rust. It uses
 2027-01-01: 実装コミット 8ac32ce で [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53126719388)、[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53126719452)、[Store生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) が成功。生成済みMSIXは公開せず削除。個別GUI失敗の根本原因がすべて解消されたことや実機の動作は未確認。
 
 [公開候補の取得・ライセンス・認定手順](store-release-verification.md) を参照。新規変更後のCIおよびStore生成再検証が必要。
+
+## 2027-01-01 追加確認
+
+コミット 8766b2c2e42b8a870d3c769d040fa6dada18126d の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53131776505) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53131776535) は全5ジョブ成功。架空の通知文書のMSIX同梱検査も成功。ライセンスのファイル要確認はRust 6件・インストール済みnpm 2件、npm未インストール60件（配布有無は未確定）。この結果はライセンス適合の承認ではない。
+
+## サポート・プライバシー公開前確認
+
+公開用問い合わせ窓口、適用日、アクセス可能なHTTPSのポリシーURLを権利者が確認・承認する。公開Issue等を利用する場合は機密情報の送信禁止を明示し、個人情報の問い合わせには適切な非公開連絡手段を確保する。個人の住所・電話番号・メール等を無断掲載しない。現在のPRIVACY.mdは公開前の案であり、正式な適用日や窓口は未確定。

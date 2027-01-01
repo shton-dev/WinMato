@@ -96,6 +96,26 @@ const npm = Object.entries(lock.packages).filter(([path]) => path !== "").map(([
   evidence: inspectFiles(path),
 })).sort((a, b) => a.name.localeCompare(b.name) || String(a.version).localeCompare(String(b.version)));
 
+function reviewReasons(pkg, ecosystem) {
+  const reasons = [];
+  if (ecosystem === "Rust" && !pkg.license && !pkg.declaredLicenseFile) reasons.push("missing-declaration");
+  if (!pkg.evidence.installed) return [...reasons, "not-installed"];
+  if (!pkg.evidence.files.length) reasons.push("no-candidate-files");
+  for (const file of pkg.evidence.files) {
+    if (file.status !== "read") reasons.push(file.status);
+  }
+  if (pkg.evidence.files.some(file => file.status === "read" && file.bytes === 0)) reasons.push("empty-file");
+  return [...new Set(reasons)].sort();
+}
+
+const reviewItems = [
+  ...rust.map(pkg => ({ ecosystem: "Rust", pkg })),
+  ...npm.map(pkg => ({ ecosystem: "npm", pkg })),
+].map(({ ecosystem, pkg }) => ({
+  ecosystem, name: pkg.name, version: pkg.version,
+  reasons: reviewReasons(pkg, ecosystem),
+})).filter(item => item.reasons.length > 0);
+
 const report = {
   target: "x86_64-pc-windows-msvc",
   scope: "Review inventory, not an exact binary bill of materials. Rust normal/build dependency candidates; npm all locked packages including build and optional dependencies.",
@@ -106,6 +126,7 @@ const report = {
     npmNotInstalled: npm.filter(pkg => !pkg.evidence.installed).length,
     npmInstalledFileReviewRequired: npm.filter(pkg => pkg.evidence.installed && pkg.evidence.reviewRequired).length,
   },
+  reviewItems,
   rust, npm,
 };
 mkdirSync("target/release-review", { recursive: true });
@@ -116,3 +137,6 @@ if (reviewDir) {
 }
 console.log(`License inventory generated: Rust ${rust.length}, npm ${npm.length}; review required.`);
 console.log("Review summary:", JSON.stringify(report.reviewSummary));
+for (const item of reviewItems.filter(item => item.reasons.some(reason => reason !== "not-installed"))) {
+  console.log("License review item:", JSON.stringify(item));
+}

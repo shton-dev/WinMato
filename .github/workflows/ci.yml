@@ -160,7 +160,7 @@ jobs:
           $package = Join-Path $env:RUNNER_TEMP 'winmato-notice-fixture.msix'
           try {
             [IO.File]::WriteAllText($notice, 'Synthetic packaging fixture; not a license.')
-            ./scripts/build-msix.ps1 -ThirdPartyNotices $notice -Output $package
+            ./scripts/build-msix.ps1 -Store -SubmissionCandidate -PackageName Example.WinMato -Publisher CN=Example -PublisherDisplayName Example -DisplayName WinMato -StoreVersion 1.0.0.0 -ThirdPartyNotices $notice -Output $package
             $zip = [IO.Compression.ZipFile]::OpenRead($package)
             try {
               $entry = $zip.GetEntry('THIRD-PARTY-NOTICES.txt')

@@ -8,7 +8,8 @@ param(
     [string]$PublisherDisplayName,
     [string]$DisplayName,
     [string]$StoreVersion,
-    [string]$ThirdPartyNotices
+    [string]$ThirdPartyNotices,
+    [switch]$SubmissionCandidate
 )
 $ErrorActionPreference = "Stop"
 $exe = (Resolve-Path $Executable).Path
@@ -40,6 +41,25 @@ if ($Store) {
     $PublisherDisplayName = "WinMato Development"
     $DisplayName = "WinMato Development"
 }
+if ($SubmissionCandidate -and -not $Store) { throw "SubmissionCandidate requires Store mode" }
+if ($SubmissionCandidate -and [string]::IsNullOrWhiteSpace($ThirdPartyNotices)) {
+    throw "SubmissionCandidate requires reviewed third-party notices"
+}
+$notice = $null
+if ($PSBoundParameters.ContainsKey('ThirdPartyNotices')) {
+    if ([string]::IsNullOrWhiteSpace($ThirdPartyNotices) -or
+        -not (Test-Path -LiteralPath $ThirdPartyNotices -PathType Leaf)) {
+        throw "Third-party notices file missing"
+    }
+    $notice = Get-Item -LiteralPath $ThirdPartyNotices
+    if ($notice.Length -eq 0 -or $notice.Length -gt 64MB -or
+        ($notice.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Invalid third-party notices file"
+    }
+}
+if ($SubmissionCandidate -and -not $PSBoundParameters.ContainsKey('Output')) {
+    $Output = "target/msix/WinMato-submission-candidate.msix"
+}
 $PackageName = [System.Security.SecurityElement]::Escape($PackageName)
 $Publisher = [System.Security.SecurityElement]::Escape($Publisher)
 $PublisherDisplayName = [System.Security.SecurityElement]::Escape($PublisherDisplayName)
@@ -55,16 +75,7 @@ $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
     Copy-Item $exe "$stage/winmato-app.exe"
-    if ($PSBoundParameters.ContainsKey('ThirdPartyNotices')) {
-        if ([string]::IsNullOrWhiteSpace($ThirdPartyNotices) -or
-            -not (Test-Path -LiteralPath $ThirdPartyNotices -PathType Leaf)) {
-            throw "Third-party notices file missing"
-        }
-        $notice = Get-Item -LiteralPath $ThirdPartyNotices
-        if ($notice.Length -eq 0 -or $notice.Length -gt 64MB -or
-            ($notice.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Invalid third-party notices file"
-        }
+    if ($null -ne $notice) {
         Copy-Item -LiteralPath $notice.FullName -Destination "$stage/THIRD-PARTY-NOTICES.txt"
     }
     $logos = @{

@@ -46,7 +46,9 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。公開CIでは本文収集モードを使わない。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
 
-権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに原文を同梱する。通知文書が確認されていない場合は提出不可とする運用であり、現時点で自動的な適合判定・提出ゲートは実装していない。CIでは架空の通知文書だけで同梱処理を検証する。
+権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-SubmissionCandidate -ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
+
+公開CIのJSONの reviewItems と、ログの License review item から個別の要確認項目を確認できる。未インストールだけの項目はJSONに残し、ログには列挙しない。パッケージの実際の配布有無・ライセンス条件は別途判断する。
 
 2027-01-01: コミット dfbc8adba5df00193e6b7c93cf1ad95952407f3c の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53130692627) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53130692719) が成功。ライセンス検査候補は Rust 252件・npm 78件。全本文の法的レビューは未完了。
 
@@ -56,12 +58,15 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 ## 認定・掲載
 
-最新版Windows SDKのWindows App Certification Kitを承認済みテスト環境で使用する。対象パッケージの署名・インストール条件は公式手順を確認し、結果を実際に記録する。開発用証明書は一般利用者へ配布しない。公開候補のスクリーンショットは専用テスト環境で取得し、PC名、識別情報、ユーザー名、保存先、通知などの映り込みを点検する。プライバシーポリシーは [PRIVACY.md](../PRIVACY.md) を基に、問い合わせ先・適用日・公開URLを権利者が確定する。個人の連絡先を無断公開しない。
+Microsoftの現行MSIXパッケージ化資料ではWindows App Certification Kit（WACK）は非推奨・保守終了とされ、任意のローカル提出前検査として利用可能。一方でStoreの認定手順では事前検査を推奨している。利用可能なWACKで補助検査を行い、実際の提出時のPartner Center要件を確認する。WACKの成功をStore認定通過と同一視しない。対象パッケージの署名・インストール条件は公式手順を確認し、結果を実際に記録する。開発用証明書は一般利用者へ配布しない。公開候補のスクリーンショットは専用テスト環境で取得し、PC名、識別情報、ユーザー名、保存先、通知などの映り込みを点検する。プライバシーポリシーは [PRIVACY.md](../PRIVACY.md) を基に、問い合わせ先・適用日・公開URLを権利者が確定する。個人の連絡先を無断公開しない。
 
 ## 公式資料
 
 - https://doc.rust-lang.org/cargo/commands/cargo-metadata.html
 - https://learn.microsoft.com/ja-jp/microsoft-edge/webview2/concepts/distribution
 - https://learn.microsoft.com/ja-jp/windows/uwp/debug-test-perf/windows-app-certification-kit
+- https://learn.microsoft.com/en-us/windows/msix/package/packaging-uwp-apps
+- https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process
+- https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/support-info
 
 この文書は準備手順であり、認定通過、実機での成功、ライセンス適合、公開承認を示すものではない。

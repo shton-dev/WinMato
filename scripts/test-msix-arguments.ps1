@@ -33,4 +33,17 @@ foreach ($case in @(
     $arguments[$case.Key] = $case.Value
     Assert-Rejected $arguments $case.Error
 }
-Write-Host "MSIX argument validation: 9 cases passed"
+Assert-Rejected @{ SubmissionCandidate = $true } "SubmissionCandidate requires Store mode"
+$arguments = $valid.Clone()
+$arguments.SubmissionCandidate = $true
+Assert-Rejected $arguments "SubmissionCandidate requires reviewed third-party notices"
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ("winmato-notice-test-" + [guid]::NewGuid())
+try {
+    $arguments.ThirdPartyNotices = $fixture
+    Assert-Rejected $arguments "Third-party notices file missing"
+    [IO.File]::WriteAllBytes($fixture, [byte[]]@())
+    Assert-Rejected $arguments "Invalid third-party notices file"
+} finally {
+    if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Force }
+}
+Write-Host "MSIX argument validation: 13 cases passed"
