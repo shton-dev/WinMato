@@ -708,6 +708,30 @@ mod tests {
     }
 
     #[test]
+    fn every_permission_group_is_isolated_at_all_collection_levels() {
+        let metadata = builtin_registry().unwrap();
+        let category = CategoryId::new("network").unwrap();
+        for level in [
+            CollectionLevel::Basic,
+            CollectionLevel::Standard,
+            CollectionLevel::Full,
+        ] {
+            for group in GROUPS {
+                let permissions = [group.to_owned()];
+                let requested =
+                    requested_items_for_category(&metadata, &category, level, &permissions)
+                        .unwrap();
+                for id in requested {
+                    let definition = metadata.item(&id).unwrap();
+                    if definition.sensitivity == Sensitivity::Sensitive {
+                        assert_eq!(network_item_group(id.as_str()), Some(group));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn sensitive_route_addresses_require_explicit_consent() {
         let metadata = builtin_registry().unwrap();
         let category = CategoryId::new("network").unwrap();
