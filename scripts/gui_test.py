@@ -6,20 +6,23 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pywinauto import Desktop
 from pywinauto.findwindows import ElementNotFoundError
 from pywinauto.controls.hwndwrapper import InvalidWindowHandle
 from PIL import ImageGrab
 
-out = Path(os.environ.get("WINMATO_GUI_RESULTS", "gui-test-results"))
-out.mkdir(exist_ok=True)
+report_dir = Path(os.environ.get("WINMATO_GUI_RESULTS", "gui-test-results"))
+report_dir.mkdir(exist_ok=True)
+private_workspace = TemporaryDirectory(prefix="winmato-gui-")
+out = Path(private_workspace.name)
 results = []
 sensitive_phase = False
 sensitive_stage = "not started"
 env = os.environ.copy()
 env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
-env["WEBVIEW2_USER_DATA_FOLDER"] = str((out.parent / "gui-webview-profile").resolve())
+env["WEBVIEW2_USER_DATA_FOLDER"] = str((out / "gui-webview-profile").resolve())
 log = (out / "application.log").open("wb")
 packaged_pid = os.environ.get("WINMATO_GUI_PACKAGED_PID")
 if packaged_pid:
@@ -570,7 +573,6 @@ try:
         native_collect("Network")
         # Keep Network selected: changing tabs would revoke permission.
         ids = {"ipv4_address", "ipv6_address"}
-        from tempfile import TemporaryDirectory
         with TemporaryDirectory(prefix="winmato-permission-") as temporary:
             private_dir = Path(temporary)
             native_save_csv("詳細CSV（従来形式）", "20-permitted-save-dialog", "permissions-opt-in",
@@ -600,11 +602,14 @@ except Exception as exc:
     results.append({"test": "suite", "status": "fail", "error": type(exc).__name__})
     raise RuntimeError("GUI suite failed; raw diagnostics suppressed") from None
 finally:
-    (out / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    app.terminate()
+    (report_dir / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
-        app.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        app.kill()
-        app.wait()
-    log.close()
+        app.terminate()
+        try:
+            app.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            app.kill()
+            app.wait()
+    finally:
+        log.close()
+        private_workspace.cleanup()
