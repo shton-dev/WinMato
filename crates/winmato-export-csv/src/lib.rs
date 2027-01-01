@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use winview_core::{CollectedItem, MetadataRegistry, TypedValue};
+use winmato_core::{CollectedItem, MetadataRegistry, TypedValue};
 
 const HEADERS: &[&str] = &[
     "Category",
@@ -196,18 +196,18 @@ fn value_to_string(value: &TypedValue) -> String {
     }
 }
 
-fn status_to_string(status: winview_core::CollectionStatus) -> &'static str {
+fn status_to_string(status: winmato_core::CollectionStatus) -> &'static str {
     match status {
-        winview_core::CollectionStatus::Success => "Success",
-        winview_core::CollectionStatus::Partial => "Partial",
-        winview_core::CollectionStatus::Unavailable => "Unavailable",
-        winview_core::CollectionStatus::AccessDenied => "AccessDenied",
-        winview_core::CollectionStatus::Unsupported => "Unsupported",
-        winview_core::CollectionStatus::NotPresent => "NotPresent",
-        winview_core::CollectionStatus::NotApplicable => "NotApplicable",
-        winview_core::CollectionStatus::TimedOut => "TimedOut",
-        winview_core::CollectionStatus::Cancelled => "Cancelled",
-        winview_core::CollectionStatus::Error => "Error",
+        winmato_core::CollectionStatus::Success => "Success",
+        winmato_core::CollectionStatus::Partial => "Partial",
+        winmato_core::CollectionStatus::Unavailable => "Unavailable",
+        winmato_core::CollectionStatus::AccessDenied => "AccessDenied",
+        winmato_core::CollectionStatus::Unsupported => "Unsupported",
+        winmato_core::CollectionStatus::NotPresent => "NotPresent",
+        winmato_core::CollectionStatus::NotApplicable => "NotApplicable",
+        winmato_core::CollectionStatus::TimedOut => "TimedOut",
+        winmato_core::CollectionStatus::Cancelled => "Cancelled",
+        winmato_core::CollectionStatus::Error => "Error",
     }
 }
 
@@ -348,16 +348,16 @@ pub fn export_with_inventory_fields(
                 ),
             };
             let status = match item.status {
-                winview_core::CollectionStatus::Success => "成功",
-                winview_core::CollectionStatus::Partial => "一部取得",
-                winview_core::CollectionStatus::Unavailable => "利用不可",
-                winview_core::CollectionStatus::AccessDenied => "アクセス拒否",
-                winview_core::CollectionStatus::Unsupported => "未対応",
-                winview_core::CollectionStatus::NotPresent => "対象なし",
-                winview_core::CollectionStatus::NotApplicable => "適用外",
-                winview_core::CollectionStatus::TimedOut => "タイムアウト",
-                winview_core::CollectionStatus::Cancelled => "中止",
-                winview_core::CollectionStatus::Error => "エラー",
+                winmato_core::CollectionStatus::Success => "成功",
+                winmato_core::CollectionStatus::Partial => "一部取得",
+                winmato_core::CollectionStatus::Unavailable => "利用不可",
+                winmato_core::CollectionStatus::AccessDenied => "アクセス拒否",
+                winmato_core::CollectionStatus::Unsupported => "未対応",
+                winmato_core::CollectionStatus::NotPresent => "対象なし",
+                winmato_core::CollectionStatus::NotApplicable => "適用外",
+                winmato_core::CollectionStatus::TimedOut => "タイムアウト",
+                winmato_core::CollectionStatus::Cancelled => "中止",
+                winmato_core::CollectionStatus::Error => "エラー",
             };
             writer
                 .write_record([
@@ -461,7 +461,7 @@ pub fn export_status() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use winview_core::{
+    use winmato_core::{
         CategoryId, CollectionStatus, InstanceId, ItemId, ProviderId, builtin_registry,
     };
 

@@ -8,7 +8,7 @@ use windows::{
     },
     core::PCWSTR,
 };
-use winview_core::{
+use winmato_core::{
     CollectedItem, ErrorDomain, InstanceId, ProviderId, ProviderRequest, TypedValue,
 };
 

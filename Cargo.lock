@@ -4039,21 +4039,21 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "winview-collectors",
- "winview-core",
- "winview-export-csv",
- "winview-platform-windows",
+ "winmato-collectors",
+ "winmato-core",
+ "winmato-export-csv",
+ "winmato-platform-windows",
 ]
 
 [[package]]
-name = "winview-collectors"
+name = "winmato-collectors"
 version = "0.1.0"
 dependencies = [
- "winview-core",
+ "winmato-core",
 ]
 
 [[package]]
-name = "winview-core"
+name = "winmato-core"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -4062,20 +4062,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "winview-export-csv"
+name = "winmato-export-csv"
 version = "0.1.0"
 dependencies = [
  "csv",
- "winview-core",
+ "winmato-core",
 ]
 
 [[package]]
-name = "winview-platform-windows"
+name = "winmato-platform-windows"
 version = "0.1.0"
 dependencies = [
  "serde",
  "windows 0.61.3",
- "winview-core",
+ "winmato-core",
  "wmi",
 ]
 

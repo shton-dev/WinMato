@@ -1,7 +1,7 @@
 //! NetworkカテゴリのWMI・IP Helper・WinHTTP Provider。
 //! IPアドレス等の機微情報は、UIからの個別許可がある項目だけ取得する。
 use std::time::{SystemTime, UNIX_EPOCH};
-use winview_core::{
+use winmato_core::{
     CategoryId, CollectedItem, CollectionErrorInfo, CollectionStatus, ErrorDomain, InstanceId,
     ItemId, Provider, ProviderCapabilities, ProviderContext, ProviderError, ProviderId,
     ProviderRequest, ProviderResponse, TypedValue,

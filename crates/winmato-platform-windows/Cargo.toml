@@ -1,11 +1,11 @@
 [package]
-name = "winview-platform-windows"
+name = "winmato-platform-windows"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-winview-core = { path = "../winview-core" }
+winmato-core = { path = "../winmato-core" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.61", features = [

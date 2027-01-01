@@ -1,4 +1,4 @@
-use winview_core::{
+use winmato_core::{
     CategoryId, CollectedItem, Collector, CollectorError, CollectorId, ItemId, ProviderContext,
     ProviderId, ProviderRegistry, ProviderRequest,
 };
@@ -148,8 +148,8 @@ impl Collector for PcCollector {
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use winview_core::{Provider, ProviderError};
-    use winview_core::{ProviderCapabilities, ProviderResponse};
+    use winmato_core::{Provider, ProviderError};
+    use winmato_core::{ProviderCapabilities, ProviderResponse};
     struct FakeProvider {
         id: ProviderId,
         expected: usize,

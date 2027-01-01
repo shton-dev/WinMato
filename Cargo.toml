@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/winview-core",
-  "crates/winview-collectors",
-  "crates/winview-platform-windows",
-  "crates/winview-export-csv",
+  "crates/winmato-core",
+  "crates/winmato-collectors",
+  "crates/winmato-platform-windows",
+  "crates/winmato-export-csv",
   "src-tauri"
 ]
 

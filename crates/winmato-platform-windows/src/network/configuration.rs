@@ -2,7 +2,7 @@
 use super::NetworkWmiProvider;
 use crate::wmi::WmiHardwareProvider;
 use std::net::IpAddr;
-use winview_core::{CollectedItem, InstanceId, ProviderId, TypedValue};
+use winmato_core::{CollectedItem, InstanceId, ProviderId, TypedValue};
 use wmi::{Variant, WMIConnection};
 
 // WQLに渡す列名は固定し、UIの入力を直接連結しない。

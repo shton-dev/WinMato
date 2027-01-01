@@ -9,8 +9,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-winview-core = { path = "../crates/winview-core" }
-winview-collectors = { path = "../crates/winview-collectors" }
-winview-platform-windows = { path = "../crates/winview-platform-windows" }
-winview-export-csv = { path = "../crates/winview-export-csv" }
+winmato-core = { path = "../crates/winmato-core" }
+winmato-collectors = { path = "../crates/winmato-collectors" }
+winmato-platform-windows = { path = "../crates/winmato-platform-windows" }
+winmato-export-csv = { path = "../crates/winmato-export-csv" }
 tauri-plugin-dialog = "2"

@@ -1,6 +1,6 @@
 //! CPU情報のWMI Provider。CPUパッケージ単位の情報を収集し、機微なProcessorIdは問い合わせない。
 use std::time::{SystemTime, UNIX_EPOCH};
-use winview_core::{
+use winmato_core::{
     CategoryId, CollectedItem, CollectionErrorInfo, CollectionStatus, ErrorDomain, InstanceId,
     ItemId, Provider, ProviderCapabilities, ProviderContext, ProviderError, ProviderId,
     ProviderRequest, ProviderResponse, TypedValue,

@@ -5,7 +5,7 @@ use windows::Win32::{
     Foundation::{ERROR_NOT_FOUND, ERROR_SUCCESS},
     NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2},
 };
-use winview_core::{
+use winmato_core::{
     CollectedItem, ErrorDomain, InstanceId, ProviderId, ProviderRequest, TypedValue,
 };
 

@@ -8,13 +8,13 @@ use std::{
     },
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use winview_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
-use winview_core::{
+use winmato_collectors::{cpu::CpuCollector, network::NetworkCollector, pc::PcCollector};
+use winmato_core::{
     CategoryId, CollectedItem, CollectionLevel, CollectionSession, Collector, InstanceId, ItemId,
     MetadataRegistry, ProviderContext, ProviderRegistry, Sensitivity, builtin_registry,
 };
-use winview_export_csv::{InventoryFields, export_with_inventory_fields as build_csv};
-use winview_platform_windows::{
+use winmato_export_csv::{InventoryFields, export_with_inventory_fields as build_csv};
+use winmato_platform_windows::{
     WindowsSystemProvider, cpu::CpuWmiProvider, network::NetworkWmiProvider,
     wmi::WmiHardwareProvider,
 };
@@ -100,7 +100,7 @@ fn item_labels() -> Result<std::collections::BTreeMap<String, String>, String> {
         .items()
         .filter_map(|definition| {
             let id = definition.id.as_str();
-            let label = winview_export_csv::item_name(id);
+            let label = winmato_export_csv::item_name(id);
             (label != id).then(|| (id.to_string(), label.to_string()))
         })
         .collect())
@@ -436,7 +436,7 @@ async fn export_csv(
                 .iter()
                 .filter(|item| item.item_id.as_str() == "computer_name")
                 .find_map(|item| match &item.value {
-                    Some(winview_core::TypedValue::String(name)) => Some(name.as_str()),
+                    Some(winmato_core::TypedValue::String(name)) => Some(name.as_str()),
                     _ => None,
                 })
                 .unwrap_or_default();
@@ -607,9 +607,9 @@ mod tests {
             category_id: CategoryId::new("pc").unwrap(),
             item_id: ItemId::new("computer_name").unwrap(),
             instance_id: None,
-            value: Some(winview_core::TypedValue::String("original".into())),
-            status: winview_core::CollectionStatus::Success,
-            source: winview_core::ProviderId::new("test").unwrap(),
+            value: Some(winmato_core::TypedValue::String("original".into())),
+            status: winmato_core::CollectionStatus::Success,
+            source: winmato_core::ProviderId::new("test").unwrap(),
             collected_at: String::new(),
             duration_ms: None,
             error: None,
@@ -653,9 +653,9 @@ mod tests {
             category_id: CategoryId::new("network").unwrap(),
             item_id: ItemId::new("ipv4_address").unwrap(),
             instance_id: None,
-            value: Some(winview_core::TypedValue::String("192.0.2.1".into())),
-            status: winview_core::CollectionStatus::Success,
-            source: winview_core::ProviderId::new("test").unwrap(),
+            value: Some(winmato_core::TypedValue::String("192.0.2.1".into())),
+            status: winmato_core::CollectionStatus::Success,
+            source: winmato_core::ProviderId::new("test").unwrap(),
             collected_at: String::new(),
             duration_ms: None,
             error: None,
@@ -733,7 +733,7 @@ mod tests {
 
     #[test]
     fn collector_and_provider_capabilities_match_registered_metadata() {
-        use winview_core::Provider;
+        use winmato_core::Provider;
         let metadata = builtin_registry().unwrap();
         let pc = PcCollector::new();
         let cpu = CpuCollector::new();

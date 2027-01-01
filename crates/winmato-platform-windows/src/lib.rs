@@ -8,7 +8,7 @@ use std::{
     env,
     time::{SystemTime, UNIX_EPOCH},
 };
-use winview_core::{
+use winmato_core::{
     CategoryId, CollectedItem, CollectionErrorInfo, CollectionStatus, ErrorDomain, InstanceId,
     ItemId, Provider, ProviderCapabilities, ProviderContext, ProviderError, ProviderId,
     ProviderRequest, ProviderResponse, TypedValue, VersionValue,

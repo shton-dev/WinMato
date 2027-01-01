@@ -11,7 +11,7 @@ use windows::{
     },
     core::PWSTR,
 };
-use winview_core::{CollectedItem, ErrorDomain, ProviderId, ProviderRequest, TypedValue};
+use winmato_core::{CollectedItem, ErrorDomain, ProviderId, ProviderRequest, TypedValue};
 
 struct ProxyStrings<const N: usize>([PWSTR; N]);
 

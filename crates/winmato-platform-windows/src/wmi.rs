@@ -1,6 +1,6 @@
 //! WMI専用Provider。COM接続・クエリ・型変換を他Providerから分離する。
 use std::time::{SystemTime, UNIX_EPOCH};
-use winview_core::{
+use winmato_core::{
     CategoryId, CollectedItem, CollectionErrorInfo, CollectionStatus, ErrorDomain, InstanceId,
     ItemId, Provider, ProviderCapabilities, ProviderContext, ProviderError, ProviderId,
     ProviderRequest, ProviderResponse, TypedValue,
