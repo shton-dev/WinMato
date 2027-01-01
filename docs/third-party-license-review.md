@@ -24,3 +24,18 @@
 次回のライセンス集計では、crate内の .cargo_vcs_info.json にあるGit SHA（存在する場合）、公開GitHub上流URL、normal依存辺で到達するか、proc-macroターゲットを持つかを記録する。要確認項目をログから追跡できる。これらは上流の該当版を探すための証拠であり、完全なバイナリ構成や改変の有無、ライセンス適合性を証明しない。[Cargo公式の依存グラフ説明](https://doc.rust-lang.org/cargo/commands/cargo-tree.html)も参照。
 
 配布条件・版対応の原文・著作権表示を確認するまで8件を解決済みにしない。正式な THIRD-PARTY-NOTICES.txt はまだ未確定。Store提出は保留。
+
+## 2027-01-01 ソース版の追跡結果
+
+コミット 30fef6533ba7b2980396c639c7134e685d314e2d の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53133718152) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53133718080) は全5ジョブ成功。CIログの .cargo_vcs_info.json 由来の記録を以下に示す。リンク先の当該リビジョンの原文は今回の外部アクセスで取得できなかったため、本文確認は未完了。
+
+| crate | CI記録の上流コミットへのリンク | normal辺到達 | proc-macro |
+|---|---|---|---|
+| alloc-stdlib | [0a81fd6](https://github.com/dropbox/rust-alloc-no-stdlib/tree/0a81fd6928ea3b33c8cd484aa4575d50ffb98012) | true | false |
+| selectors | [34d25f7](https://github.com/servo/stylo/tree/34d25f741765a0bdb894f8271852e633299352d8) | true | false |
+| tauri-plugin | [e8a7986](https://github.com/tauri-apps/tauri/tree/e8a798648533627cda58889c09ec970a47e56dc8) | false | false |
+| webview2-com | [edc2caf](https://github.com/wravery/webview2-rs/tree/edc2caf886175ccaebe86078c9cfe1ae2a187328) | true | false |
+| webview2-com-macros | [dffa41a](https://github.com/wravery/webview2-rs/tree/dffa41a8a46d3f5565eefbff2de57d38d399f158) | true | true |
+| webview2-com-sys | [edc2caf](https://github.com/wravery/webview2-rs/tree/edc2caf886175ccaebe86078c9cfe1ae2a187328) | true | false |
+
+ワークスペース全体のmetadataとは別に、winmato-app を起点としたWindows x64向け cargo tree の normal,build と normal,no-proc-macro を集計する。ロックファイルのSHA-256と名前・バージョンのみを保存し、ローカルパスを保存しない。Cargo公式資料はこのグラフがビルドの概略であり、完全な一致を保証しないと説明している。生成済みコード、ビルド時の同梱資産、静的ライブラリ、実際のリンク結果は別途確認する。名前・バージョンが同一でソースが異なる場合は区別できない。次回CIで新規処理を検証する。

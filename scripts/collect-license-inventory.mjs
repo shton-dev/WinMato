@@ -112,12 +112,37 @@ function upstreamRepository(pkg) {
   } catch { return null; }
 }
 
+// Compare the conservative metadata inventory with the application-specific
+// Cargo tree. Discard paths and other raw output before writing review evidence.
+function appTree(edges) {
+  const result = spawnSync("cargo", [
+    "tree", "--locked", "--package", "winmato-app",
+    "--target", "x86_64-pc-windows-msvc", "--edges", edges,
+    "--prefix", "none", "--format", "{p}",
+  ], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (result.error || result.status !== 0) throw new Error("Application Cargo tree failed");
+  const keys = new Set();
+  for (const line of result.stdout.split(/\r?\n/).filter(line => line.trim())) {
+    const match = /^([A-Za-z0-9_-]+) v([^\s]+)(?:\s|$)/.exec(line.trim());
+    if (!match) throw new Error("Unexpected Cargo tree output");
+    keys.add(match[1] + "@" + match[2]);
+  }
+  if (!keys.has("winmato-app@0.1.0") && ![...keys].some(key => key.startsWith("winmato-app@"))) {
+    throw new Error("Application root missing from Cargo tree");
+  }
+  return keys;
+}
+const appBuild = appTree("normal,build");
+const appRuntimeCandidates = appTree("normal,no-proc-macro");
+
 const rust = metadata.packages
   .filter(pkg => reachable.has(pkg.id) && !workspace.has(pkg.id))
   .map(pkg => ({
     name: pkg.name, version: pkg.version, license: pkg.license ?? null,
     upstreamRepository: upstreamRepository(pkg), sourceRevision: sourceRevision(pkg),
     normalEdgeReachable: normalReachable.has(pkg.id),
+    appBuildTree: appBuild.has(pkg.name + "@" + pkg.version),
+    appNormalWithoutProcMacros: appRuntimeCandidates.has(pkg.name + "@" + pkg.version),
     proceduralMacro: pkg.targets.some(target => target.kind.includes("proc-macro")),
     declaredLicenseFile: pkg.license_file ? basename(pkg.license_file) : null,
     candidateFiles: candidates(dirname(pkg.manifest_path)),
@@ -155,12 +180,22 @@ const reviewItems = [
   ...(ecosystem === "Rust" ? {
     upstreamRepository: pkg.upstreamRepository, sourceRevision: pkg.sourceRevision,
     normalEdgeReachable: pkg.normalEdgeReachable, proceduralMacro: pkg.proceduralMacro,
+    appBuildTree: pkg.appBuildTree, appNormalWithoutProcMacros: pkg.appNormalWithoutProcMacros,
   } : { dev: pkg.dev, optional: pkg.optional }),
   reasons: reviewReasons(pkg, ecosystem),
 })).filter(item => item.reasons.length > 0);
 
 const report = {
   target: "x86_64-pc-windows-msvc",
+  lockHashes: {
+    cargo: createHash("sha256").update(readFileSync("Cargo.lock")).digest("hex"),
+    npm: createHash("sha256").update(readFileSync("package-lock.json")).digest("hex"),
+  },
+  appTreeEvidence: {
+    build: [...appBuild].sort(),
+    normalWithoutProcMacros: [...appRuntimeCandidates].sort(),
+    limitation: "Name/version matches are not proof of binary linkage; distinct sources with identical names and versions are not distinguished.",
+  },
   scope: "Review inventory, not an exact binary bill of materials. Rust normal/build dependency candidates; npm all locked packages including build and optional dependencies.",
   limitation: "License expressions and file hashes are review evidence only; file contents are not published. Review actual license texts, notices, bundled native components, Rust standard library, and distribution obligations separately.",
   reviewSummary: {
