@@ -622,6 +622,16 @@ mod tests {
         assert_eq!(decode_registry_string(&data, 0), None);
         assert_eq!(decode_registry_string(&[65, 0, 66, 0], 8), None);
         assert_eq!(decode_registry_string(&[0xd800, 0], 4), None);
+        assert_eq!(decode_registry_string(&[0], 2), None);
+        assert_eq!(decode_registry_string(&[32, 9, 0], 6), None);
+        assert_eq!(
+            decode_registry_string(&[32, 0x65e5, 32, 0], 8).as_deref(),
+            Some("日")
+        );
+        assert_eq!(
+            decode_registry_string(&[65, 0, 66], 4).as_deref(),
+            Some("A")
+        );
     }
 
     #[test]
