@@ -14,21 +14,22 @@ npm run tauri -- icon assets/branding/icon.svg
 npm run tauri -- build --no-bundle -- --locked
 ```
 
-各コマンドの成功を確認した後、PowerShellで以下を実行する。Partner Centerの値を手元で照合する。初回バージョンは例であり、既存提出版がある場合はその版と照合する。
+各コマンドの成功を確認し、第三者ライセンスの正式通知文書を権限のある担当者が確定した後、PowerShellで以下を実行する。Partner Centerの値を手元で照合する。既存提出版がある場合はその版と照合する。未承認の通知草案を使用しない。
 
 ```powershell
 $name = Read-Host 'Package Identity Name'
 $publisher = Read-Host 'Publisher (CN=...)'
 $display = Read-Host 'Publisher Display Name'
 $version = Read-Host 'Store package version (four parts)'
+$noticePath = Read-Host 'Reviewed THIRD-PARTY-NOTICES.txt path'
 try {
-    ./scripts/build-msix.ps1 -Store -PackageName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName 'WinMato' -StoreVersion $version
+    ./scripts/build-msix.ps1 -Store -SubmissionCandidate -ThirdPartyNotices $noticePath -PackageName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName 'WinMato' -StoreVersion $version
 } finally {
     Remove-Variable name,publisher,display,version -ErrorAction SilentlyContinue
 }
 ```
 
-出力は target/msix/WinMato-store.msix。認証情報ではない識別子も完成したパッケージに含まれる。非公開の保管場所で管理し、提出はアカウントの契約・年齢要件と権限を確認してから実施する。自動提出はしない。
+出力は target/msix/WinMato-submission-candidate.msix。`-Store` のみで生成する WinMato-store.msix は識別情報による生成検証用であり、正式提出に使用しない。認証情報ではない識別子も完成したパッケージに含まれる。非公開の保管場所で管理し、提出はアカウントの契約・年齢要件と権限を確認してから実施する。自動提出はしない。
 
 ### パッケージの内容検証
 
@@ -58,7 +59,7 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。通常の公開成果物には本文を含めない。mainのCIでは一時的に本文収集・草案生成を実行し、検査後に専用ディレクトリを削除する。その後に通常のJSON集計を再生成する。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
 
-権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-SubmissionCandidate -ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
+権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記の正式MSIX生成コマンドを使用する（`-SubmissionCandidate -ThirdPartyNotices $noticePath` は必須）。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
 
 公開CIのJSONの reviewItems と、ログの License review item から個別の要確認項目を確認できる。未インストールだけの項目はJSONに残し、ログには列挙しない。パッケージの実際の配布有無・ライセンス条件は別途判断する。
 
