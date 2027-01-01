@@ -19,11 +19,18 @@ const HEADERS: &[&str] = &[
 ];
 
 fn safe_text(value: &str) -> String {
-    let first = value.trim_start_matches(char::is_whitespace).chars().next();
+    let first = value
+        .trim_start_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}')
+        .chars()
+        .next();
+    let leading_control = value
+        .chars()
+        .take_while(|ch| ch.is_whitespace() || ch.is_control() || *ch == '\u{feff}')
+        .any(|ch| ch.is_control() || ch == '\u{feff}');
     if matches!(
         first,
         Some('=' | '+' | '-' | '@' | '＝' | '＋' | '－' | '＠')
-    ) || matches!(value.chars().next(), Some('\t' | '\r' | '\n'))
+    ) || leading_control
     {
         format!("'{value}")
     } else {
@@ -561,7 +568,17 @@ mod tests {
 
     #[test]
     fn protects_control_prefixes_and_fullwidth_formula_markers() {
-        for value in ["\ttext", "\rtext", "\ntext", "  =1+1", "＝1+1"] {
+        for value in [
+            "\ttext",
+            "\rtext",
+            "\ntext",
+            "  =1+1",
+            "＝1+1",
+            " \ttext",
+            " \rtext",
+            "\u{feff}=1+1",
+            " \u{feff}+1",
+        ] {
             assert_eq!(safe_text(value), format!("'{value}"));
         }
         assert_eq!(safe_text("Windows 11"), "Windows 11");
