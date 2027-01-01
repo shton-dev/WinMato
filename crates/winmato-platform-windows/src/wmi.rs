@@ -309,6 +309,11 @@ impl WmiHardwareProvider {
             error,
         }
     }
+    #[cfg(any(target_os = "windows", test))]
+    fn battery_capacity(value: Option<u32>) -> Option<u64> {
+        value.filter(|v| *v != 0).map(u64::from)
+    }
+
     fn battery_status(code: u16) -> &'static str {
         match code {
             1 => "other",
@@ -682,22 +687,39 @@ impl Provider for WmiHardwareProvider {
                                     .estimated_charge_remaining
                                     .filter(|v| *v <= 100)
                                     .map(|v| TypedValue::Float64(f64::from(v))),
-                                "battery_full_capacity" => row
-                                    .full_charge_capacity
-                                    .map(|v| TypedValue::UInt64(u64::from(v))),
-                                "battery_design_capacity" => row
-                                    .design_capacity
-                                    .map(|v| TypedValue::UInt64(u64::from(v))),
+                                "battery_full_capacity" => {
+                                    Self::battery_capacity(row.full_charge_capacity)
+                                        .map(TypedValue::UInt64)
+                                }
+                                "battery_design_capacity" => {
+                                    Self::battery_capacity(row.design_capacity)
+                                        .map(TypedValue::UInt64)
+                                }
                                 _ => None,
                             };
-                            items.push(Self::item(
+                            let invalid_percent = key == "battery_percent"
+                                && row.estimated_charge_remaining.is_some_and(|v| v > 100);
+                            let detail = if invalid_percent {
+                                Some("Battery charge percentage exceeds 100".into())
+                            } else {
+                                errors.get("battery").cloned()
+                            };
+                            let mut item = Self::item(
                                 key,
                                 Some(InstanceId::new(format!("battery_{index}")).unwrap()),
                                 value,
-                                errors.get("battery").cloned(),
+                                detail,
                                 &provider,
                                 &at,
-                            ));
+                            );
+                            if invalid_percent {
+                                if let Some(error) = item.error.as_mut() {
+                                    error.code = "WMI_INVALID_BATTERY_PERCENT".into();
+                                    error.message_key = "collection.invalid_battery_percent".into();
+                                    error.retryable = false;
+                                }
+                            }
+                            items.push(item);
                         }
                     }
                     #[cfg(not(target_os = "windows"))]
@@ -793,6 +815,17 @@ mod tests {
         assert_eq!(
             WmiHardwareProvider::parse_dmtf_datetime("19700101000000.000000+001"),
             None
+        );
+    }
+
+    #[test]
+    fn battery_capacity_distinguishes_unsupported_values() {
+        assert_eq!(WmiHardwareProvider::battery_capacity(None), None);
+        assert_eq!(WmiHardwareProvider::battery_capacity(Some(0)), None);
+        assert_eq!(WmiHardwareProvider::battery_capacity(Some(1)), Some(1));
+        assert_eq!(
+            WmiHardwareProvider::battery_capacity(Some(u32::MAX)),
+            Some(u64::from(u32::MAX))
         );
     }
 
