@@ -2,7 +2,7 @@ name: Windows CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/Codex', 'codex/rename-winmato']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,26 +19,74 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: リポジトリを取得
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Rustをセットアップ
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-          components: rustfmt, clippy
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc --version
 
       - name: Rust依存関係とビルドキャッシュ
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: . -> target
           cache-bin: false
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex' || github.ref == 'refs/heads/codex/rename-winmato') }}
 
       - name: Node.jsをセットアップ
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+
+      - name: npm依存関係をインストール
+        run: npm ci --no-audit --no-fund
+
+      - name: Fluent Wアイコンを生成
+        run: npm run tauri -- icon assets/branding/icon.svg
+
+      - name: 登録済みWindowsアイコンとの一致を確認
+        shell: pwsh
+        run: |
+          $paths = @(
+            'src-tauri/icons/icon.ico',
+            'src-tauri/icons/32x32.png',
+            'src-tauri/icons/128x128.png',
+            'src-tauri/icons/128x128@2x.png',
+            'src-tauri/icons/Square44x44Logo.png',
+            'src-tauri/icons/StoreLogo.png',
+            'src-tauri/icons/Square150x150Logo.png'
+          )
+          foreach ($path in $paths) {
+            git ls-files --error-unmatch -- $path | Out-Null
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing tracked icon: $path" }
+          }
+          git diff --exit-code -- $paths
+          if ($LASTEXITCODE -ne 0) { throw 'Committed icons differ from generated branding assets' }
+
+      - name: 生成済みWindowsアイコンを保存
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-generated-windows-icons
+          path: |
+            src-tauri/icons/icon.ico
+            src-tauri/icons/32x32.png
+            src-tauri/icons/128x128.png
+            src-tauri/icons/128x128@2x.png
+            src-tauri/icons/Square44x44Logo.png
+            src-tauri/icons/StoreLogo.png
+            src-tauri/icons/Square150x150Logo.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: UI異常系テスト
+        run: node --test scripts/test-ui-failures.mjs
 
       - name: Rustコード整形
         run: cargo fmt --all -- --check
@@ -49,18 +97,162 @@ jobs:
       - name: Rustテスト
         run: cargo test --locked --workspace
 
-      - name: npm依存関係をインストール
-        run: npm ci --no-audit --no-fund
-
       - name: Tauriアプリをビルド
         run: npm run tauri -- build --no-bundle -- --locked
 
 
       - name: Windows実行ファイルを保存
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex' || github.ref == 'refs/heads/codex/rename-winmato')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: WinView-Tool-windows-x64
-          path: target/release/winview-app.exe
+          name: WinMato-windows-x64
+          path: target/release/winmato-app.exe
           if-no-files-found: error
+          retention-days: 14
+
+  gui-tests:
+    needs: check
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex' || github.ref == 'refs/heads/codex/rename-winmato')
+    uses: ./.github/workflows/gui-tests.yml
+
+  msix:
+    needs: check
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/Codex' || github.ref == 'refs/heads/codex/rename-winmato')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: WinMato-windows-x64
+          path: target/release
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: npm依存関係をインストール
+        run: npm ci --no-audit --no-fund
+      - name: Fluent Wアイコンを生成
+        run: npm run tauri -- icon assets/branding/icon.svg
+      - name: MSIX引数の異常系テスト
+        shell: powershell
+        run: ./scripts/test-msix-arguments.ps1
+      - name: 開発検証用MSIXを生成
+        shell: powershell
+        run: ./scripts/build-msix.ps1
+      - name: 未署名MSIXを保存
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-msix-development-unsigned
+          path: target/msix/WinMato.msix
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install GUI test client
+        run: python -m pip install pillow==11.2.1 pywinauto==0.6.9 psutil==7.0.0
+      - name: 更新検証用MSIXを生成
+        shell: powershell
+        run: ./scripts/build-msix.ps1 -TestUpgrade -Output target/msix/WinMato-upgrade.msix
+      - name: 一時証明書で署名・インストール検証
+        env:
+          PYTHONUTF8: '1'
+          PYTHONIOENCODING: utf-8
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = (Resolve-Path 'target/msix/WinMato.msix').Path
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $sign = Get-ChildItem $sdk -Filter SignTool.exe -Recurse -File |
+            Where-Object { $_.Directory.Name -eq 'x64' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (-not $sign) { throw 'SignTool not found' }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=WinMato Development' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(1)
+          $cer = Join-Path $env:RUNNER_TEMP 'winmato-development.cer'
+          try {
+            Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+            Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+            & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $package
+            if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
+            & $sign.FullName verify /pa $package
+            if ($LASTEXITCODE -ne 0) { throw 'Signature verification failed' }
+            Add-AppxPackage -Path $package -ErrorAction Stop
+            $installed = Get-AppxPackage -Name 'WinMato.Development'
+            if (-not $installed) { throw 'Package not installed' }
+            $installed | Select-Object Name, Version, Architecture, Status | Format-List
+            if ((Get-FileHash (Join-Path $installed.InstallLocation 'winmato-app.exe')).Hash -ne (Get-FileHash 'target/release/winmato-app.exe').Hash) { throw 'Installed executable mismatch' }
+            $aumid = "$($installed.PackageFamilyName)!WinMato"
+            $exePath = Join-Path $installed.InstallLocation 'winmato-app.exe'
+            Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
+            $deadline = (Get-Date).AddSeconds(60)
+            $app = $null
+            do {
+              Start-Sleep -Seconds 1
+              $app = Get-Process -Name 'winmato-app' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinMato' } |
+                Select-Object -First 1
+            } until ($app -or (Get-Date) -ge $deadline)
+            if (-not $app) { throw 'Packaged application window not found' }
+            Write-Host 'Packaged application window verified'
+            $env:WINMATO_GUI_PACKAGED_PID = [string]$app.Id
+            $env:WINMATO_GUI_RESULTS = 'msix-gui-test-results'
+            try {
+              python scripts/gui_test.py
+              if ($LASTEXITCODE -ne 0) { throw 'Packaged GUI tests failed' }
+              $results = Get-Content msix-gui-test-results/results.json -Raw | ConvertFrom-Json
+              if (@($results | Where-Object { $_.status -eq 'pass' }).Count -ne 20 -or @($results | Where-Object { $_.status -ne 'pass' }).Count -ne 0) { throw 'Packaged GUI suite incomplete' }
+            } finally {
+              Remove-Item Env:WINMATO_GUI_PACKAGED_PID -ErrorAction SilentlyContinue
+              Remove-Item Env:WINMATO_GUI_RESULTS -ErrorAction SilentlyContinue
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction Stop }
+            }
+            $upgrade = (Resolve-Path 'target/msix/WinMato-upgrade.msix').Path
+            & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $upgrade
+            if ($LASTEXITCODE -ne 0) { throw 'Upgrade signing failed' }
+            & $sign.FullName verify /pa $upgrade
+            if ($LASTEXITCODE -ne 0) { throw 'Upgrade signature verification failed' }
+            $oldVersion = [version]$installed.Version
+            $expected = [version]::new($oldVersion.Major, $oldVersion.Minor, ($oldVersion.Build + 1), 0)
+            Add-AppxPackage -Path $upgrade -ErrorAction Stop
+            $updated = Get-AppxPackage -Name 'WinMato.Development'
+            if (-not $updated -or [version]$updated.Version -ne $expected -or $updated.PackageFamilyName -ne $installed.PackageFamilyName -or $updated.Publisher -ne $installed.Publisher -or $updated.Architecture -ne $installed.Architecture) { throw 'Package upgrade identity or version mismatch' }
+            if ((Get-FileHash (Join-Path $updated.InstallLocation 'winmato-app.exe')).Hash -ne (Get-FileHash 'target/release/winmato-app.exe').Hash) { throw 'Updated executable mismatch' }
+            Write-Host "Package upgraded from $oldVersion to $($updated.Version)"
+            $exePath = Join-Path $updated.InstallLocation 'winmato-app.exe'
+            Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
+            $deadline = (Get-Date).AddSeconds(60)
+            $app = $null
+            do {
+              Start-Sleep -Seconds 1
+              $app = Get-Process -Name 'winmato-app' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinMato' } |
+                Select-Object -First 1
+            } until ($app -or (Get-Date) -ge $deadline)
+            if (-not $app) { throw 'Updated application window not found' }
+            $app.CloseMainWindow() | Out-Null
+            if (-not $app.WaitForExit(10000)) { throw 'Updated application did not close' }
+            Write-Host 'Updated application window verified'
+          } finally {
+            try {
+              Get-AppxPackage -Name 'WinMato.Development' | Remove-AppxPackage -ErrorAction Stop
+              if (Get-AppxPackage -Name 'WinMato.Development') { throw 'Package removal failed' }
+            } finally {
+              Remove-Item "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+              Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+              Remove-Item $cer -ErrorAction SilentlyContinue
+              if ((Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)") -or (Test-Path "Cert:\CurrentUser\My\$($cert.Thumbprint)") -or (Test-Path $cer)) { throw 'Temporary certificate cleanup failed' }
+            }
+          }
+      - name: Upload packaged GUI summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-MSIX-GUI-summary
+          path: msix-gui-test-results/results.json
+          if-no-files-found: warn
           retention-days: 14

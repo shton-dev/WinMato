@@ -1,12 +1,14 @@
-# WinView Tool
+# WinMato
 
 Windows のシステム情報を収集・確認し、調査結果を CSV 形式で保存するためのデスクトップツールです。
 
 **SE（システムエンジニア）向けの総合調査**を主な用途とし、PC 構成確認、障害の一次調査、資産管理、ネットワーク調査、更新状態およびセキュリティ状態の確認を支援することを目指します。
 
-> **開発状況：初期実装・検証中**
+> **開発状況：0.1.0-alpha.1 公開準備中（未公開）**
 >
-> Rust Workspace、共通データモデル、PC情報・CPUのCollector/Provider、Tauri調査コマンド、初期画面、CSV保存処理を実装しています。画面から実行できるカテゴリはPC情報とCPUです。NetworkはWMIによるNIC基本情報Providerと画面の初期統合を実装しています。IPv4/IPv6ルートテーブルなどの詳細取得は未完了です。Appli / Printer / Device / WMI / Update / Task / Securityも未実装です。Windows CIでビルド・テストを継続検証しており、未検証の機能を完成済みとは扱いません。
+> PC情報・CPU・Networkを個別または一括で調査し、結果を検索してCSVに保存できます。NetworkはNIC、IPv4 / IPv6、DNS、DHCP、ゲートウェイ、ルート、インターフェース設定、通信統計、プロキシの設定状態を初期実装しています。Windows実機での動作は検証中です。
+
+Alpha版の提供範囲・公開条件は [リリース準備](docs/alpha-release.md)、データの扱いは [プライバシーポリシー案](PRIVACY.md)、実機検証の手順は [Alpha版実機検証](docs/alpha-manual-test.md) を参照してください。Storeへの提出・公開はPartner Center登録と正式な識別情報の確定まで保留しています。以下の調査カテゴリ・取得項目一覧には将来の実装計画も含まれ、Alpha版で全項目を取得できることを意味しません。
 
 ## 目次
 
@@ -87,16 +89,22 @@ PCView の操作感を参考に、カテゴリごとに情報を確認できる�
 | Rust Workspace・共通データモデル | 初期実装 |
 | PC情報（OS、メモリ、ドライブ、BIOS、GPU、電源等） | 初期実装・実機検証中 |
 | CPU基本情報（WMI） | 初期実装・実機検証中 |
-| Tauri画面からのPC/CPU調査 | 初期実装 |
+| Tauri画面からの個別・一括調査、結果検索・状態絞り込み | 初期実装 |
 | CSV出力（UTF-8 BOM / CRLF / 数式対策 / ネイティブ保存ダイアログ） | 初期実装・CI検証中 |
 | Network取得項目メタデータ | 初期実装 |
-| Network Collector骨格・詳細設計 | 初期実装 |
-| Network Windows API Provider・画面統合 | 未実装 |
+| Network（WMI・IP Helper・WinHTTP）と画面統合 | 初期実装 |
+| VPN・プロキシ接続先の詳細 | 未実装 |
 | Appli / Printer / Device / WMI / Update / Task / Security | 未実装 |
 
 開発中の実装状況・完成度・検証状況は [開発進捗・実装状況一覧](docs/開発進捗・実装状況一覧.md) を参照してください。
 
-設計書は [docs/architecture](docs/architecture/) と [docs/data](docs/data/) を参照してください。
+設計書は [docs/architecture](docs/architecture/) と [docs/data](docs/data/) を参照してください。VPN・IPv6詳細属性・DNS登録設定の次期拡張は [Network拡張設計](docs/architecture/Network拡張・VPN%20IPv6%20DNS登録設定実装設計.md)、設計項目と実装済み項目の差分は [Network取得項目・実装差分監査](docs/architecture/Network取得項目・実装差分監査.md) を参照してください。
+
+## 調査と保存の操作
+
+1. 「調査開始」で表示中のカテゴリを、「一括調査」でPC情報・CPU・Networkを順に調べます。
+2. IPアドレスを含める場合は、Networkタブで取得したい種類にチェックを付けてから調査します。Fullでも初期状態では対象外です。チェックを外すとその種類を、別のタブに移ると許可した全種類をメモリ上の結果から削除します。
+3. 検索と状態フィルターで表示を絞り込めます。Networkは分類でも絞り込めます。CSV保存対象を「全タブの全件」（既定）または「表示中の行のみ」から選び、件数を確認して「CSV保存」を押します。IPアドレスを残したい場合はNetworkタブのまま保存してください。
 
 ## 調査カテゴリ
 
@@ -429,4 +437,4 @@ pub trait Collector {
 
 ---
 
-**WinView Tool は、取得情報の多さだけでなく、正確性・取得元の明確さ・エラーの可視化・再現性・安全性を重視して開発します。**
+**WinMato は、取得情報の多さだけでなく、正確性・取得元の明確さ・エラーの可視化・再現性・安全性を重視して開発します。**

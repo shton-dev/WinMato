@@ -2,7 +2,7 @@
 
 - 文書ID: WVT-ARCH-003
 - 版数: 1.0（詳細設計案）
-- 対象: WinView Tool
+- 対象: WinMato
 - 状態: 実装前設計。Rust/Tauri依存バージョンおよびWindows API実機検証前
 - 最終更新: 2026-12-24
 - 関連文書: 全体基本設計、全カテゴリ取得項目マスター（WVT-DATA-002）、CSV出力仕様、対応OS・互換性設計

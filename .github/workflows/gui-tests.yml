@@ -1,0 +1,58 @@
+name: Windows GUI Tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Prepare report directory
+        run: New-Item -ItemType Directory -Force gui-test-results
+      - name: Download Windows CI artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: WinMato-windows-x64
+          path: target/release
+      - name: Verify downloaded executable
+        run: |
+          if (-not (Test-Path target/release/winmato-app.exe)) {
+            throw "Windows CI executable not found"
+          }
+          Get-FileHash target/release/winmato-app.exe -Algorithm SHA256 |
+            Format-List | Out-File gui-test-results/executable-sha256.txt
+      - name: Install GUI test client
+        run: python -m pip install pillow==11.2.1 pywinauto==0.6.9
+      - name: Run native GUI tests
+        env:
+          PYTHONUTF8: '1'
+          PYTHONIOENCODING: utf-8
+        run: python scripts/gui_test.py
+      - name: Package results
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force gui-test-results | Out-Null
+          if (-not (Test-Path gui-test-results/results.json)) {
+            '{"status":"not completed","message":"See workflow logs"}' | Set-Content gui-test-results/results.json
+          }
+          $reports = @('gui-test-results/results.json', 'gui-test-results/executable-sha256.txt') | Where-Object { Test-Path $_ }
+          Compress-Archive -Path $reports -DestinationPath gui-test-results.zip -Force
+      - name: Upload GUI test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-GUI-test-results
+          path: gui-test-results.zip
+          if-no-files-found: error
+          retention-days: 14

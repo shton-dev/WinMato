@@ -1,0 +1,9 @@
+[package]
+name = "winmato-export-csv"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+winmato-core = { path = "../winmato-core" }
+csv = "1"

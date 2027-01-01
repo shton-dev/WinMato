@@ -7,7 +7,7 @@
 
 ## 1. 目的
 
-PC情報Collectorを拡張し、Windows APIを通じて物理メモリ統計とOS稼働時間を読み取り専用で取得する。Windows固有APIはwinview-platform-windowsに閉じ込める。
+PC情報Collectorを拡張し、Windows APIを通じて物理メモリ統計とOS稼働時間を読み取り専用で取得する。Windows固有APIはwinmato-platform-windowsに閉じ込める。
 
 ## 2. 追加項目
 
