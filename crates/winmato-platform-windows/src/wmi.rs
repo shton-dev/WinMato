@@ -33,6 +33,14 @@ fn valid_display_device_name(name: &[u16]) -> bool {
     name.first().is_some_and(|&first| first != 0) && name.contains(&0)
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn single_record<T>(mut rows: Vec<T>) -> Result<Option<T>, String> {
+    if rows.len() > 1 {
+        return Err("WMI returned multiple records for a single-record query".into());
+    }
+    Ok(rows.pop())
+}
+
 #[cfg(target_os = "windows")]
 mod windows_impl {
     use serde::Deserialize;
@@ -80,15 +88,15 @@ mod windows_impl {
         con.raw_query::<ComputerSystemRecord>(
             "SELECT Manufacturer, Model, SystemType, HypervisorPresent FROM Win32_ComputerSystem",
         )
-        .map(|mut rows| rows.pop())
         .map_err(|e| e.to_string())
+        .and_then(super::single_record)
     }
     pub fn collect_bios(con: &WMIConnection) -> Result<Option<BiosRecord>, String> {
         con.raw_query::<BiosRecord>(
             "SELECT Manufacturer, SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS",
         )
-        .map(|mut rows| rows.pop())
         .map_err(|e| e.to_string())
+        .and_then(super::single_record)
     }
     pub fn collect_video(con: &WMIConnection) -> Result<Vec<VideoControllerRecord>, String> {
         con.raw_query::<VideoControllerRecord>(
@@ -712,6 +720,13 @@ impl Provider for WmiHardwareProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn single_record_rejects_ambiguous_results() {
+        assert_eq!(single_record::<u32>(vec![]), Ok(None));
+        assert_eq!(single_record(vec![42]), Ok(Some(42)));
+        assert!(single_record(vec![1, 2]).is_err());
+    }
+
     #[test]
     fn display_device_name_requires_nonempty_terminated_buffer() {
         assert!(valid_display_device_name(&[65, 0, 0]));
