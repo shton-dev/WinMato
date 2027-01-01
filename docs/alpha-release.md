@@ -22,23 +22,21 @@ Windows PCのシステム情報を確認し、CSVで保存するローカル調�
 
 ## 自動検証記録
 
-確認日: 2026-12-29。対象コミット: `95c5b9063503076c47d59907d675f6359ef31cfc`（文書更新前の実装）。
+確認日: 2027-01-01。対象コミット: `856852636957393b72d2276e53b30f94ac311acb`（文書更新前の実装）。
 
 | 検証項目 | 結果 |
 |---|---|
-| Windows CI（fmt、Clippy、Rustテスト、EXEビルド） | 成功・Rustテスト64件 |
-| 開発用MSIX | 生成、テスト署名、インストール、起動、0.1.0.0 → 0.1.1.0 更新、更新後起動に成功 |
-| MSIX引数の異常系テスト | 9件成功 |
-| GUIテスト | EXE版・MSIX版とも成功 |
-| npm audit | 脆弱性0件 |
-| Cargo Audit | 成功、field-offsetの既知の警告1件 |
-| Windows通常・ビルド依存関係 | field-offset / chrono を含まないことを確認 |
+| Windows CI check（fmt、Clippy、ビルド、単体テスト） | 成功 |
+| 開発用MSIX検証 | 成功 |
+| GUIテスト | 成功 |
+| Cargo Audit | 成功 |
+| npm Audit | 成功 |
 
-- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/52419937637)
-- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/52419937509)
+- [Windows CI #327](https://github.com/shton-dev/WinMato/actions/runs/53115282436)
+- [Dependency Security #101](https://github.com/shton-dev/WinMato/actions/runs/53115282482)
 - [unsafeレビュー記録](unsafe-review.md)
 
-この記録は上記コミットのCI結果であり、将来の変更や全環境での動作を保証しません。初期化失敗、取得許可の同期失敗、書き込み後の削除失敗については専用の異常系テストが未確認です。
+上記5ジョブの成功を確認した。個別テスト件数や監査警告の詳細は今回再集計していない。取得許可の同期失敗、CSV保護、Windows API異常系の回帰テストを拡充した。全環境での動作やメモリの完全消去を保証するものではない。
 
 ## 既知の制限
 
