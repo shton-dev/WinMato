@@ -109,6 +109,30 @@ for (const pin of pins) {
 // distribution and source archive availability before approving a final notice.
 const mplSourceCandidates = [
   {
+    "name": "cssparser",
+    "version": "0.38.0",
+    "revision": "d128a90e1203fc4afb959420d6dc5e24f77a3191",
+    "source": "https://github.com/servo/rust-cssparser/tree/d128a90e1203fc4afb959420d6dc5e24f77a3191",
+    "archive": "https://static.crates.io/crates/cssparser/cssparser-0.38.0.crate",
+    "archiveSha256": "11119743ad110e8c1bdccd930d7f5c30c99e5fc76a7b63ec9807e84eef0c5f59"
+  },
+  {
+    "name": "cssparser-macros",
+    "version": "0.7.1",
+    "revision": "d128a90e1203fc4afb959420d6dc5e24f77a3191",
+    "source": "https://github.com/servo/rust-cssparser/tree/d128a90e1203fc4afb959420d6dc5e24f77a3191",
+    "archive": "https://static.crates.io/crates/cssparser-macros/cssparser-macros-0.7.1.crate",
+    "archiveSha256": "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
+  },
+  {
+    "name": "dtoa-short",
+    "version": "0.3.5",
+    "revision": "2d905cdb8b2e08163dc0d015f529877fe657b4ef",
+    "source": "https://github.com/upsuper/dtoa-short/tree/2d905cdb8b2e08163dc0d015f529877fe657b4ef",
+    "archive": "https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate",
+    "archiveSha256": "cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87"
+  },
+  {
     "name": "option-ext",
     "version": "0.2.0",
     "revision": "272f22fc9ea1ac6b08f01704af52c4ac338df4e2",
@@ -125,16 +149,36 @@ const mplSourceCandidates = [
     "archiveSha256": "8322aebea94a6cc288ff884e8a49bdbceef60206c400c6c46d22e62fc4fd91a6"
   }
 ];
+const pinnedMplKeys = new Set(mplSourceCandidates.map(note => note.name + "@" + note.version));
+for (const pkg of index.rust) {
+  if (/\bMPL-2\.0\b/.test(pkg.license ?? "") &&
+      !pinnedMplKeys.has(pkg.name + "@" + pkg.version)) {
+    throw new Error("Unreviewed MPL dependency; review required");
+  }
+}
 append("\n=== MPL-2.0 SOURCE AVAILABILITY REVIEW ===\n");
 for (const note of mplSourceCandidates) {
   const pkg = packages.get(note.name + "@" + note.version);
   if (pkg?.sourceRevision !== note.revision || pkg.license !== "MPL-2.0") {
     throw new Error("MPL source record changed; review required");
   }
-  append(JSON.stringify(note, null, 2) + "\n");
+  append(JSON.stringify({ ...note, appNormalWithoutProcMacros: pkg.appNormalWithoutProcMacros }, null, 2) + "\n");
 }
 append("License: https://www.mozilla.org/MPL/2.0/\n");
 append("Archive hashes are recorded from Cargo.lock, not a verification of downloaded archives. Confirm source availability, any modifications and the applicable distribution obligations.\n");
+const sdk = {
+  package: "Microsoft.Web.WebView2",
+  version: "1.0.3800.47",
+  packagePage: "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47",
+  licensePage: "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License",
+  upstreamSource: "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/crates/update-bindings/src/main.rs",
+  upstreamBindingsRevision: "edc2caf886175ccaebe86078c9cfe1ae2a187328",
+  review: "Version identified from the upstream SDK update tool; NuGet license has BSD-style redistribution terms. Include the applicable complete notice after confirming the actual loader binary and any other terms. Binary equivalence and final linkage not yet verified."
+};
+if (packages.get("webview2-com-sys@0.39.1")?.sourceRevision !== sdk.upstreamBindingsRevision) {
+  throw new Error("WebView2 SDK source record changed; review required");
+}
+append("\n=== WEBVIEW2 SDK REVIEW ===\n" + JSON.stringify(sdk, null, 2) + "\n");
 append("\n=== UNRESOLVED REVIEW ITEMS ===\n" + JSON.stringify(index.reviewItems, null, 2) + "\n");
 append("\nCheck selectors/MPL source obligations, WebView2 SDK loader redistribution terms, native components, Rust standard library, build-time generated code, and all actual distribution contents.\n");
 writeFileSync(join(directory, "THIRD-PARTY-NOTICES-DRAFT.txt"), parts.join(""), { flag: "wx" });

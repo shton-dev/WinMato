@@ -39,6 +39,13 @@ try {
   assert.ok(draft.includes("=== UNRESOLVED REVIEW ITEMS ==="), "Review items missing");
   assert.ok(draft.includes("=== MPL-2.0 SOURCE AVAILABILITY REVIEW ==="), "MPL source review missing");
   assert.ok(draft.includes("https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2"), "Pinned option-ext source missing");
+  const mplSection = draft.split("=== MPL-2.0 SOURCE AVAILABILITY REVIEW ===")[1]
+    ?.split("=== WEBVIEW2 SDK REVIEW ===")[0];
+  assert.ok(mplSection, "MPL source section missing");
+  for (const name of ["cssparser", "cssparser-macros", "dtoa-short", "option-ext", "selectors"]) {
+    assert.ok(mplSection.includes(JSON.stringify(name)), "MPL source record missing: " + name);
+  }
+  assert.ok(draft.includes("https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License"), "Version-specific SDK license missing");
   assert.equal(draft.match(/^=== Upstream .+ ===$/gm)?.length, 5, "Pinned upstream file sections missing");
 
   // A corrupted lock hash must fail before processing any texts.

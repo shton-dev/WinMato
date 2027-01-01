@@ -63,3 +63,23 @@
 - [MPL-2.0本文](https://www.mozilla.org/en-US/MPL/2.0/)・[Mozilla FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) を確認。アーカイブの実際の取得・ハッシュ検証、改変の有無、必要なソース提供方法は正式通知文書の確定前に確認する。草案生成に上記ソース情報を追加した。
 
 WebView2の上流リポジトリにx64向けローダーを含むディレクトリがあることを確認したが、SDK由来のライセンス・第三者通知の版対応と実際のリンク方式は未確定。正式な第三者通知文書は未承認。
+
+## 2027-01-01 MPL全候補とWebView2 SDKの版別確認
+
+20ba253 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53142492212)・[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53142492104) は全5ジョブ成功。先行する2aa4c8cの保存済みライセンス一覧（artifact 18401690710）を再解析し、RustのMPL-2.0宣言は計5件と確認。現行Cargo.lockの該当バージョンとチェックサムも確認した。
+
+| crate | バージョン | アプリのnormal/no-proc-macro候補 | ソース追跡情報 |
+|---|---|---|---|
+| option-ext | 0.2.0 | 含む | [272f22f](https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2) |
+| cssparser | 0.38.0 | 含まない | [d128a90](https://github.com/servo/rust-cssparser/tree/d128a90e1203fc4afb959420d6dc5e24f77a3191) |
+| cssparser-macros | 0.7.1 | 含まない | [d128a90](https://github.com/servo/rust-cssparser/tree/d128a90e1203fc4afb959420d6dc5e24f77a3191) |
+| dtoa-short | 0.3.5 | 含まない | [2d905cd](https://github.com/upsuper/dtoa-short/tree/2d905cdb8b2e08163dc0d015f529877fe657b4ef) |
+| selectors | 0.41.0 | 含まない | [34d25f7](https://github.com/servo/stylo/tree/34d25f741765a0bdb894f8271852e633299352d8/selectors) |
+
+追加3件の原文ファイルは保存済み一覧では読み込み成功。上流リンクのリビジョンは一覧に記録された値であり、ソースアーカイブの取得・バイト照合は未実施。草案には全5件の版・ソース・Cargo.lockのチェックサムを記録し、未登録のMPL-2.0依存を検出した場合は生成を停止する。配布範囲を依存グラフだけで断定しない。
+
+WebView2: webview2-com-sys 0.39.1 の上流コミット edc2caf の [SDK更新コード](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/crates/update-bindings/src/main.rs) は Microsoft.Web.WebView2 **1.0.3800.47** を指定し、ローダー関連3ファイルをコピーする処理を持つ。[上流README](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/README.md) はMSVCで静的ローダーを既定使用すると説明する。
+
+[該当NuGetパッケージ](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47) と [版別ライセンス](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License) を確認した。BSD-3-Clause型の条件で、バイナリ再配布には著作権表示・条件・免責条項の保持が必要。Microsoftの名称を無断の推奨表示に利用しない。SDK版の根拠とライセンスへのリンクを草案に追加した。NuGetアーカイブは現環境から取得できず、実際のローダーバイナリとの一致・最終リンク内容・追加通知の有無は未確認。最終文書の承認前にこれらを確認し、該当する原文を通知文書へ収録する。Evergreen Runtime本体の条件とSDKの条件は別である。
+
+参照: [Microsoftの静的リンク資料](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/static)、[MPL 2.0本文](https://www.mozilla.org/en-US/MPL/2.0/)、[Cargo tree公式資料](https://doc.rust-lang.org/cargo/commands/cargo-tree.html)。今回の追加検証結果は次回CIで確認する。

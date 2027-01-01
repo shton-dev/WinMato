@@ -75,3 +75,9 @@
 6f7ea73 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53139524839) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53139524951) は全5ジョブ成功。新たな通知文書草案変更のCIは別途確認する。
 
 ライセンス候補の再調査でMPL-2.0の option-ext 0.2.0 を通常依存候補に確認した。[ライセンス調査](third-party-license-review.md) に対応するソースと残課題を記録した。公開判定は引き続き未承認。
+
+## 追加CI・ライセンス確認（2027-01-01）
+
+20ba253 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53142492212)・[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53142492104) は全5ジョブ成功。前回の管理台帳CSVのUIA選択失敗後の修正を確認した。根本原因の完全な解消・実機受入は未確認。
+
+[第三者ライセンス調査](third-party-license-review.md) にMPL-2.0の全5候補とWebView2 SDK 1.0.3800.47の版別ライセンス根拠を追記した。草案更新のCI、正式通知文書の確認、公開用サポート窓口・適用日、正式MSIX・実機検証は引き続き未完了。公開判定は未承認。
