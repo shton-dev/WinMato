@@ -712,9 +712,7 @@ impl Provider for WmiHardwareProvider {
                                 &provider,
                                 &at,
                             );
-                            if invalid_percent
-                                && let Some(error) = item.error.as_mut()
-                            {
+                            if invalid_percent && let Some(error) = item.error.as_mut() {
                                 error.code = "WMI_INVALID_BATTERY_PERCENT".into();
                                 error.message_key = "collection.invalid_battery_percent".into();
                                 error.retryable = false;
