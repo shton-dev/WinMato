@@ -206,6 +206,9 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
       // A request invalidated before the native prompt must not grant permission.
       if (enabled && (permissionSyncFailed || (revisions.get(group) ?? 0) !== revision)) return;
       const approved = await invoke<boolean>("set_network_permission", { group, enabled });
+      if (typeof approved !== "boolean" || (!enabled && approved)) {
+        throw new Error("取得許可の応答が不正です");
+      }
       if (enabled && !approved && (revisions.get(group) ?? 0) === revision) {
         const input = permissionInputs.find(input => input.value === group);
         if (input) {
