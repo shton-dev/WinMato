@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
-import ts from "typescript";
+import { createRequire } from "node:module";
+
+const ts = createRequire(import.meta.url)("typescript");
+assert.ok(ts.ScriptTarget?.ES2022 !== undefined && ts.ModuleKind?.CommonJS !== undefined && typeof ts.transpileModule === "function", "TypeScript compiler API unavailable");
 
 const source = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, {
