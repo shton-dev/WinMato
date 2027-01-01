@@ -104,7 +104,9 @@ pub(super) fn collect(
         for row in rows {
             let instance = InstanceId::new(format!("interface_{}", row.InterfaceIndex)).unwrap();
             let value = counter(id, row).map(TypedValue::UInt64);
-            let detail = value.is_none().then_some("Interface statistics counter overflow");
+            let detail = value
+                .is_none()
+                .then_some("Interface statistics counter overflow");
             let mut item =
                 NetworkWmiProvider::make_item(id, Some(instance), value, detail, provider, at);
             if let Some(error) = item.error.as_mut() {
