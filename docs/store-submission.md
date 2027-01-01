@@ -1,0 +1,48 @@
+# Microsoft Store 提出準備（未提出）
+
+対象: WinMato 0.1.0-alpha.1 / Windows x64。公開候補の案であり、提出・公開の承認ではない。
+
+## 日本語掲載文案
+
+WinMatoは、Windows PCの構成情報を確認し、CSVに保存するローカル調査ツールです。PC情報、CPU、ネットワーク構成を個別または一括で調査できます。取得結果の検索や絞り込み、日本語CSV・詳細CSV・PC管理台帳CSVに対応します。一部のネットワーク情報は種類ごとの明示的な許可が必要です。Alpha版のため未対応項目や環境による取得制限があります。重要な判断ではWindows標準ツールと照合してください。
+
+機能欄候補: PC構成の確認、CPU情報、ネットワーク構成、検索・絞り込み、3種類のCSV、種類別取得許可。
+
+検索語候補: PC情報、システム情報、ハードウェア、CPU、ネットワーク、CSV、資産管理。
+
+## 審査担当者向け説明案
+
+The application is a packaged desktop utility built with Tauri and Rust. It uses local Windows APIs and WMI to read system configuration and native dialogs to obtain consent for selected network information and save CSV files. The runFullTrust capability is used to launch the packaged desktop executable and access these local desktop APIs. The app does not implement remote scanning, system configuration changes, telemetry or transmission of collected results to external services. No app-specific sign-in is required.
+
+確認手順: PC、CPU、Networkの調査、検索、CSV保存、Networkでの許可拒否・承認・解除、タブ移動後の許可リセット。実データを審査用画像や公開資料に転記しない。
+
+## 掲載画像の準備
+
+実際の公開候補を専用テスト環境で起動してPNGを撮影する。候補4枚: PC情報、CPU、Network（明示許可なし）、CSV保存設定。PC名等の識別情報も確認し、公開可能なテスト環境の画像だけを使用する。生成画像を実際の画面として提出しない。画像サイズ等は提出時に公式仕様と照合する。
+
+## 提出前ゲート
+
+- [ ] アカウントの確認完了とWinMatoの予約名を確認（年齢・契約要件を満たすことも確認）
+- [ ] Product identityのName、Publisher、PublisherDisplayNameと予約表示名を確認
+- [ ] 価格、配布地域、カテゴリ、公開時期を決定
+- [ ] 年齢区分質問票に事実に基づいて回答
+- [ ] 公開候補コミットで全CI成功
+- [ ] Windows CI #330 のGUIテスト20 CSV検証失敗の原因特定・対応
+- [ ] 実機受入試験とクリーン環境のWebView2依存確認
+- [ ] キーボード・スクリーンリーダー操作確認
+- [ ] 正式な識別情報とバージョンでStore用MSIXを生成
+- [ ] Windows App Certification Kitで検証
+- [ ] 掲載画像・ロゴの確認
+- [ ] プライバシーポリシーの問い合わせ先・適用日・公開URL確定
+- [ ] 制限付き権限の説明と審査用手順の確認
+- [ ] 提出・公開の明示承認
+
+開発用テスト署名パッケージを提出しない。正式な識別情報、価格、地域、年齢区分は推測で確定しない。アカウントの認証情報や本人確認書類をリポジトリに保存しない。
+
+## 公式資料（2027-01-01確認）
+
+- https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist
+- https://learn.microsoft.com/windows/apps/publish/publish-your-app/create-app-submission?pivots=store-installer-msix
+- https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/screenshots-and-images
+
+CI記録: https://github.com/shton-dev/WinMato/actions/runs/53116611534
