@@ -211,3 +211,19 @@ test("CSV export does not proceed or replace restart warning after permission sy
   assert.equal(ui.element("#runtime-status").textContent,
     "取得許可を同期できません。アプリを再起動してください。");
 });
+
+for (const response of [true, null, "false"]) {
+  test("startup rejects invalid revocation response: " + String(response), async () => {
+    let labelsCalled = false;
+    const ui = setup(async command => {
+      if (command === "set_network_permission") return response;
+      if (command === "item_labels") labelsCalled = true;
+      throw new Error("Unexpected command");
+    });
+    await flush();
+    assertBlocked(ui);
+    assert.equal(labelsCalled, false);
+    assert.ok(ui.inputs.every(input => !input.checked));
+    assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
+  });
+}
