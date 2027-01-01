@@ -11,10 +11,10 @@ WinMatoの初期ソース構造を定義し、Rust Workspace・Tauri 2・Vite・
 
 ## 2. 初期構成
 
-- winview-core: Windows/Tauriに依存しない共通モデル層
-- winview-collectors: 10カテゴリの調査処理を配置する層
-- winview-platform-windows: Windows固有APIの実装層
-- winview-export-csv: CSV出力層
+- winmato-core: Windows/Tauriに依存しない共通モデル層
+- winmato-collectors: 10カテゴリの調査処理を配置する層
+- winmato-platform-windows: Windows固有APIの実装層
+- winmato-export-csv: CSV出力層
 - src-tauri: Tauri起動・Command・アプリ状態
 - src: Vite/TypeScript UI
 
@@ -47,4 +47,4 @@ app_statusのみを登録し、Tauri IPCがFrontendからRustへ到達するこ�
 
 ## 7. 次工程
 
-依存関係のロックファイル生成、Tauri初回ビルド、Windows CI実行、最小アプリの起動確認を行う。その後、共通モデル・ItemId・CollectionStatusをwinview-coreへ実装する。
+依存関係のロックファイル生成、Tauri初回ビルド、Windows CI実行、最小アプリの起動確認を行う。その後、共通モデル・ItemId・CollectionStatusをwinmato-coreへ実装する。

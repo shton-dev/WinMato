@@ -7,7 +7,7 @@
 
 ## 1. 目的
 
-CollectionSessionで検証されたCollectedItemを、WinMatoの共通CSVスキーマに変換する。CSV生成はWindows APIやTauriに依存させず、winview-export-csv crateに閉じ込める。
+CollectionSessionで検証されたCollectedItemを、WinMatoの共通CSVスキーマに変換する。CSV生成はWindows APIやTauriに依存させず、winmato-export-csv crateに閉じ込める。
 
 ## 2. 出力仕様
 

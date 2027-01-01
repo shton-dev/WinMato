@@ -55,7 +55,7 @@ Collectorは要求項目をProviderへ渡し、返却されたカテゴリID・I
 - `vpn`：RAS接続状態と仮想アダプター分類
 - `convert`：Windows型から共通TypedValueへの変換
 
-取得元の候補はWindows IP Helper API、WinHTTP API、RAS API、読み取り専用レジストリ参照とする。API固有の取得処理は `winview-platform-windows` に限定する。
+取得元の候補はWindows IP Helper API、WinHTTP API、RAS API、読み取り専用レジストリ参照とする。API固有の取得処理は `winmato-platform-windows` に限定する。
 
 ## 5. 取得APIと項目対応
 

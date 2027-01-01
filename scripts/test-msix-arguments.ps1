@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 $script = Join-Path $PSScriptRoot "build-msix.ps1"
 $valid = @{
     Store = $true
-    PackageName = "Example.WinView"
+    PackageName = "Example.WinMato"
     Publisher = "CN=Example"
     PublisherDisplayName = "Example"
     DisplayName = "WinMato"
@@ -20,7 +20,7 @@ function Assert-Rejected {
 }
 Assert-Rejected @{ Store = $true } "Store mode requires all Partner Center identity fields and StoreVersion"
 Assert-Rejected @{ Store = $true; TestUpgrade = $true } "Store and TestUpgrade cannot be combined"
-Assert-Rejected @{ PackageName = "Example.WinView" } "Store identity arguments require -Store"
+Assert-Rejected @{ PackageName = "Example.WinMato" } "Store identity arguments require -Store"
 foreach ($case in @(
     @{ Key = "PackageName"; Value = "WinMato.Development"; Error = "Invalid or development package identity" },
     @{ Key = "Publisher"; Value = "CN=WinMato Development"; Error = "Invalid or development package identity" },

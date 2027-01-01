@@ -23,7 +23,7 @@
 - 通信統計：`GetIfTable2`
 - Proxy設定状態：WinHTTP API
 
-Windows API固有処理は `crates/winview-platform-windows` に閉じ込める。Collectorは要求項目の選別と共通Provider呼び出しだけを担当する。
+Windows API固有処理は `crates/winmato-platform-windows` に閉じ込める。Collectorは要求項目の選別と共通Provider呼び出しだけを担当する。
 
 ## 3. 追加対象項目
 

@@ -49,7 +49,7 @@ $makeAppx = Get-ChildItem $sdk -Filter MakeAppx.exe -Recurse -File |
     Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
     Select-Object -First 1
 if (-not $makeAppx) { throw "Windows SDK MakeAppx.exe not found" }
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("winview-msix-" + [guid]::NewGuid())
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("winmato-msix-" + [guid]::NewGuid())
 $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null

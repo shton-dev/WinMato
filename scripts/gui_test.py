@@ -12,7 +12,7 @@ from pywinauto.findwindows import ElementNotFoundError
 from pywinauto.controls.hwndwrapper import InvalidWindowHandle
 from PIL import ImageGrab
 
-out = Path(os.environ.get("WINVIEW_GUI_RESULTS", "gui-test-results"))
+out = Path(os.environ.get("WINMATO_GUI_RESULTS", "gui-test-results"))
 out.mkdir(exist_ok=True)
 results = []
 sensitive_phase = False
@@ -21,7 +21,7 @@ env = os.environ.copy()
 env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
 env["WEBVIEW2_USER_DATA_FOLDER"] = str((out.parent / "gui-webview-profile").resolve())
 log = (out / "application.log").open("wb")
-packaged_pid = os.environ.get("WINVIEW_GUI_PACKAGED_PID")
+packaged_pid = os.environ.get("WINMATO_GUI_PACKAGED_PID")
 if packaged_pid:
     import psutil
 
@@ -359,7 +359,7 @@ try:
         native_mode("日本語CSV")
         destination = (out / "overwrite-probe.csv").resolve()
         with destination.open("xb") as stream:
-            stream.write(b"WINVIEW-OVERWRITE-PROBE")
+            stream.write(b"WINMATO-OVERWRITE-PROBE")
         before = destination.read_bytes()
         native_button("CSV保存")
         desktop = Desktop(backend="uia")
@@ -571,7 +571,7 @@ try:
         # Keep Network selected: changing tabs would revoke permission.
         ids = {"ipv4_address", "ipv6_address"}
         from tempfile import TemporaryDirectory
-        with TemporaryDirectory(prefix="winview-permission-") as temporary:
+        with TemporaryDirectory(prefix="winmato-permission-") as temporary:
             private_dir = Path(temporary)
             native_save_csv("詳細CSV（従来形式）", "20-permitted-save-dialog", "permissions-opt-in",
                             mode_preselected=True, output_dir=private_dir)
@@ -582,7 +582,7 @@ try:
         sensitive_stage = "permission revocation"
         permission_checkbox().wrapper_object().click_input()
         wait_for_permission_state(False)
-        with TemporaryDirectory(prefix="winview-revocation-") as temporary:
+        with TemporaryDirectory(prefix="winmato-revocation-") as temporary:
             private_dir = Path(temporary)
             native_save_csv("詳細CSV（従来形式）", "20-revoked-save-dialog", "permissions-revoked",
                             mode_preselected=True, output_dir=private_dir)

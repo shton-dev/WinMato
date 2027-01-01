@@ -6,12 +6,12 @@
 
 | ファイル | 確認内容 |
 |---|---|
-| winview-platform-windows/src/lib.rs | 固定長バッファ、構造体サイズ、API戻り値、レジストリ文字列の長さ・終端 |
-| winview-platform-windows/src/wmi.rs | DISPLAY_DEVICEW.cb、DEVMODEW.dmSize、dmDriverExtra、デバイス名の終端 |
-| winview-platform-windows/src/network.rs | アダプターの境界・アラインメント・循環検出、MIBテーブルの件数上限、解放処理、アドレスファミリーの扱い |
-| winview-platform-windows/src/network/statistics.rs | テーブルの件数・アラインメント、FreeMibTable、加算のオーバーフロー対策 |
-| winview-platform-windows/src/network/proxy.rs | null確認、成功時の文字列変換、GlobalFreeによる解放 |
-| winview-platform-windows/src/network/vpn.rs | RASバッファ上限、件数、終端、API戻り値 |
+| winmato-platform-windows/src/lib.rs | 固定長バッファ、構造体サイズ、API戻り値、レジストリ文字列の長さ・終端 |
+| winmato-platform-windows/src/wmi.rs | DISPLAY_DEVICEW.cb、DEVMODEW.dmSize、dmDriverExtra、デバイス名の終端 |
+| winmato-platform-windows/src/network.rs | アダプターの境界・アラインメント・循環検出、MIBテーブルの件数上限、解放処理、アドレスファミリーの扱い |
+| winmato-platform-windows/src/network/statistics.rs | テーブルの件数・アラインメント、FreeMibTable、加算のオーバーフロー対策 |
+| winmato-platform-windows/src/network/proxy.rs | null確認、成功時の文字列変換、GlobalFreeによる解放 |
+| winmato-platform-windows/src/network/vpn.rs | RASバッファ上限、件数、終端、API戻り値 |
 
 Windows APIが返すテーブルの実際の割り当て長や、WinHTTP文字列の有効な終端はAPI契約に依存する。件数・null・アラインメント検証だけで、任意の不正ポインタに対する安全性を証明することはできない。
 

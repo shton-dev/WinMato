@@ -173,7 +173,7 @@ jobs:
             Select-Object -First 1
           if (-not $sign) { throw 'SignTool not found' }
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=WinMato Development' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(1)
-          $cer = Join-Path $env:RUNNER_TEMP 'winview-development.cer'
+          $cer = Join-Path $env:RUNNER_TEMP 'winmato-development.cer'
           try {
             Export-Certificate -Cert $cert -FilePath $cer | Out-Null
             Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
@@ -199,16 +199,16 @@ jobs:
             } until ($app -or (Get-Date) -ge $deadline)
             if (-not $app) { throw 'Packaged application window not found' }
             Write-Host 'Packaged application window verified'
-            $env:WINVIEW_GUI_PACKAGED_PID = [string]$app.Id
-            $env:WINVIEW_GUI_RESULTS = 'msix-gui-test-results'
+            $env:WINMATO_GUI_PACKAGED_PID = [string]$app.Id
+            $env:WINMATO_GUI_RESULTS = 'msix-gui-test-results'
             try {
               python scripts/gui_test.py
               if ($LASTEXITCODE -ne 0) { throw 'Packaged GUI tests failed' }
               $results = Get-Content msix-gui-test-results/results.json -Raw | ConvertFrom-Json
               if (@($results | Where-Object { $_.status -eq 'pass' }).Count -ne 20 -or @($results | Where-Object { $_.status -ne 'pass' }).Count -ne 0) { throw 'Packaged GUI suite incomplete' }
             } finally {
-              Remove-Item Env:WINVIEW_GUI_PACKAGED_PID -ErrorAction SilentlyContinue
-              Remove-Item Env:WINVIEW_GUI_RESULTS -ErrorAction SilentlyContinue
+              Remove-Item Env:WINMATO_GUI_PACKAGED_PID -ErrorAction SilentlyContinue
+              Remove-Item Env:WINMATO_GUI_RESULTS -ErrorAction SilentlyContinue
               if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction Stop }
             }
             $upgrade = (Resolve-Path 'target/msix/WinMato-upgrade.msix').Path
