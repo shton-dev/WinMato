@@ -182,3 +182,32 @@ test("in-flight collection cannot restore revoked data or hide restart warning",
   assert.equal(ui.element("#runtime-status").dataset.state, "error");
   assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
 });
+
+test("CSV export does not proceed or replace restart warning after permission sync failure", async () => {
+  let fail = false;
+  let exported = false;
+  const ui = setup(async (command, args) => {
+    if (command === "set_network_permission") {
+      if (fail) throw new Error("test sync failure");
+      return args.enabled;
+    }
+    if (command === "item_labels") return {};
+    if (command === "collect_category") return [{
+      category_id: "pc", item_id: "computer_name", instance_id: null,
+      value: { type: "string", value: "test" }, status: "success",
+      source: "test", collected_at: "", duration_ms: null, error: null,
+    }];
+    if (command === "export_csv") exported = true;
+    throw new Error("Unexpected command");
+  });
+  await flush();
+  await ui.run('collect(["pc"])');
+  fail = true;
+  ui.run('queuePermissionUpdate("addresses", false)');
+  await ui.run("exportResults()");
+  assert.equal(exported, false);
+  assertBlocked(ui);
+  assert.equal(ui.element("#runtime-status").dataset.state, "error");
+  assert.equal(ui.element("#runtime-status").textContent,
+    "取得許可を同期できません。アプリを再起動してください。");
+});
