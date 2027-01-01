@@ -45,4 +45,8 @@ The application is a packaged desktop utility built with Tauri and Rust. It uses
 - https://learn.microsoft.com/windows/apps/publish/publish-your-app/create-app-submission?pivots=store-installer-msix
 - https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/screenshots-and-images
 
-CI記録: https://github.com/shton-dev/WinMato/actions/runs/53116611534
+## 追加検証記録
+
+2027-01-01: 実装コミット 8ac32ce で [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53126719388)、[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53126719452)、[Store生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) が成功。生成済みMSIXは公開せず削除。個別GUI失敗の根本原因がすべて解消されたことや実機の動作は未確認。
+
+[公開候補の取得・ライセンス・認定手順](store-release-verification.md) を参照。新規変更後のCIおよびStore生成再検証が必要。

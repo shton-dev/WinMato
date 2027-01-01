@@ -49,10 +49,30 @@ jobs:
           try {
             ./scripts/build-msix.ps1 -Store -PackageName $env:STORE_PACKAGE_NAME -Publisher $env:STORE_PUBLISHER -PublisherDisplayName $env:STORE_PUBLISHER_DISPLAY_NAME -DisplayName 'WinMato' -StoreVersion $env:STORE_VERSION *> $null
             if (-not (Test-Path -LiteralPath 'target/msix/WinMato-store.msix' -PathType Leaf)) { throw 'Package missing' }
+            $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path 'target/msix/WinMato-store.msix').Path)
+            try {
+              $entry = $archive.GetEntry('AppxManifest.xml')
+              if ($null -eq $entry) { throw 'Manifest missing' }
+              $reader = [System.IO.StreamReader]::new($entry.Open())
+              try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+              $ns = [System.Xml.XmlNamespaceManager]::new($manifest.NameTable)
+              $ns.AddNamespace('p', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+              $identity = $manifest.SelectSingleNode('/p:Package/p:Identity', $ns)
+              $properties = $manifest.SelectSingleNode('/p:Package/p:Properties', $ns)
+              if ($null -eq $identity -or $null -eq $properties) { throw 'Manifest fields missing' }
+              if ($identity.GetAttribute('Name') -cne $env:STORE_PACKAGE_NAME -or
+                  $identity.GetAttribute('Publisher') -cne $env:STORE_PUBLISHER -or
+                  [version]$identity.GetAttribute('Version') -ne [version]$env:STORE_VERSION -or
+                  $identity.GetAttribute('ProcessorArchitecture') -cne 'x64' -or
+                  $properties.SelectSingleNode('p:PublisherDisplayName', $ns).InnerText -cne $env:STORE_PUBLISHER_DISPLAY_NAME -or
+                  $properties.SelectSingleNode('p:DisplayName', $ns).InnerText -cne 'WinMato') {
+                throw 'Manifest identity mismatch'
+              }
+            } finally { $archive.Dispose() }
           } catch {
             throw 'Store package generation failed'
           }
-          Write-Host 'Store package generated'
+          Write-Host 'Store package generated; manifest identity verified against supplied configuration'
       - name: Save package only in private repositories
         if: github.event.repository.private == true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
