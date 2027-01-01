@@ -1,0 +1,70 @@
+name: Store package validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      store_version:
+        description: 'Four-part Store version ending in .0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    environment: microsoft-store
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Set up Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run tauri -- icon assets/branding/icon.svg
+      - run: npm run tauri -- build --no-bundle -- --locked
+      - name: Generate Store package without logging identity
+        shell: pwsh
+        env:
+          STORE_PACKAGE_NAME: ${{ secrets.STORE_PACKAGE_NAME }}
+          STORE_PUBLISHER: ${{ secrets.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_VERSION: ${{ inputs.store_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($value in @($env:STORE_PACKAGE_NAME, $env:STORE_PUBLISHER, $env:STORE_PUBLISHER_DISPLAY_NAME, $env:STORE_VERSION)) {
+            if ([string]::IsNullOrWhiteSpace($value)) { throw 'Missing Store configuration' }
+          }
+          try {
+            ./scripts/build-msix.ps1 -Store -PackageName $env:STORE_PACKAGE_NAME -Publisher $env:STORE_PUBLISHER -PublisherDisplayName $env:STORE_PUBLISHER_DISPLAY_NAME -DisplayName 'WinMato' -StoreVersion $env:STORE_VERSION *> $null
+            if (-not (Test-Path -LiteralPath 'target/msix/WinMato-store.msix' -PathType Leaf)) { throw 'Package missing' }
+          } catch {
+            throw 'Store package generation failed'
+          }
+          Write-Host 'Store package generated'
+      - name: Save package only in private repositories
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WinMato-store-unsigned
+          path: target/msix/WinMato-store.msix
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove Store package
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath 'target/msix/WinMato-store.msix') {
+            Remove-Item -LiteralPath 'target/msix/WinMato-store.msix' -Force -ErrorAction Stop
+          }
