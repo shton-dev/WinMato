@@ -455,8 +455,9 @@ function updateExportButton(): void {
 
 async function exportResults(): Promise<void> {
   if (!exportButton || isExporting || isCollecting || pendingPermissionGrants > 0 || permissionSyncFailed || isInitializing || initializationFailed) return;
-  const allItems = csvMode.value !== "inventory" && csvScope.value === "visible" ? visibleItems() : [...resultsByCategory.values()].flat();
-  if (allItems.length === 0) return;
+  const keys = (csvMode.value !== "inventory" && csvScope.value === "visible" ? visibleItems() : [...resultsByCategory.values()].flat())
+    .map(item => [item.category_id, item.item_id, item.instance_id]);
+  if (keys.length === 0) return;
 
   isExporting = true;
   updateExportButton();
@@ -476,7 +477,7 @@ async function exportResults(): Promise<void> {
     }
     await waitForPermissionUpdates();
     const savedPath = await invoke<string | null>("export_csv", {
-      keys: allItems.map(item => [item.category_id, item.item_id, item.instance_id]),
+      keys,
       mode: csvMode.value,
       inventoryFields,
       networkPermissions: [...grantedPermissions().keys()],
