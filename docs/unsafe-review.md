@@ -35,3 +35,15 @@ core、collectors、export-csvの各crateに `#![forbid(unsafe_code)]` を設定
 - https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enumdisplaydevicesw
 - https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsw
 - https://learn.microsoft.com/windows/win32/api/iptypes/ns-iptypes-ip_adapter_addresses_lh
+
+## 2027-01-01 追加レビュー記録
+
+対象実装: `856852636957393b72d2276e53b30f94ac311acb`。
+
+- RAS列挙・ネットワークテーブルのバッファ境界と確保失敗への対策を追加。
+- 通信統計の加算異常、レジストリ文字列の境界、WMI日時・単一レコード・バッテリー値の検証を強化。
+- 取得許可の分離、同期失敗時の操作停止と全グループの解除再試行、CSV識別子の重複拒否、先頭制御文字・BOMの保護を追加。
+- GUI診断の入力値出力を抑制し、一時ファイルの削除を再試行する。強制終了やファイルロック時の完全削除は保証しない。
+- [Windows CI #327](https://github.com/shton-dev/WinMato/actions/runs/53115282436) と [Dependency Security #101](https://github.com/shton-dev/WinMato/actions/runs/53115282482) の全5ジョブ成功を確認。
+
+既知の箇所の追加静的レビューであり、全unsafe箇所の網羅的監査、動的メモリ検査、実機検証、依存ライブラリ内部の監査は未完了。Store公開判定とは分離する。
