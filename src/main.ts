@@ -217,6 +217,7 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
         }
       }
     } catch {
+      const firstFailure = !permissionSyncFailed;
       permissionSyncFailed = true;
       // A failed synchronization makes every local grant untrustworthy.
       for (const input of permissionInputs) {
@@ -230,6 +231,12 @@ function queuePermissionUpdate(group: string, enabled: boolean): void {
       if (status) {
         status.textContent = "取得許可を同期できません。アプリを再起動してください。";
         status.dataset.state = "error";
+      }
+      // Best effort only: never restore operation after a synchronization failure.
+      if (firstFailure) {
+        await Promise.allSettled(permissionInputs.map(input =>
+          invoke<boolean>("set_network_permission", { group: input.value, enabled: false })
+        ));
       }
     } finally {
       if (enabled) pendingPermissionGrants -= 1;
