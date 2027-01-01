@@ -147,51 +147,51 @@ try:
         export.wait("enabled", timeout=30)
     native_check("05-export-ready-native", native_export_ready)
     def native_mode(label):
-        combo = window.child_window(auto_id="csv-mode", control_type="ComboBox")
-        combo.wait("enabled", timeout=30)
-        control = combo.wrapper_object()
         from pywinauto.keyboard import send_keys
-        if control.iface_value.CurrentValue == label:
-            return
-        window.set_focus()
-        rect = control.rectangle()
-        print(f"CSV mode bounds: {rect}; offscreen: {control.element_info.element.CurrentIsOffscreen}", flush=True)
-        control.iface_expand_collapse.Expand()
-        time.sleep(0.5)
-        native_capture("csv-mode-expanded")
-        print(f"Expanded state: {control.iface_expand_collapse.CurrentExpandCollapseState}", flush=True)
-        try:
-            control.select(label)
-        except (IndexError, COMError) as exc:
-            print("UIA selection failed; using keyboard fallback", flush=True)
-        if combo.wrapper_object().iface_value.CurrentValue == label:
-            return
+        combo = window.child_window(auto_id="csv-mode", control_type="ComboBox")
         index = ["日本語CSV", "PC管理台帳CSV", "詳細CSV（従来形式）"].index(label)
-        for attempt in range(1, 4):
+        keys = "{END}" if index == 2 else "{HOME}" + "{DOWN}" * index
+
+        def matches():
+            return combo.wrapper_object().iface_value.CurrentValue == label
+
+        def ready():
             control = combo.wrapper_object()
-            if control.iface_expand_collapse.CurrentExpandCollapseState != 0:
-                control.iface_expand_collapse.Collapse()
-            control.click_input()
-            time.sleep(0.3)
-            if combo.wrapper_object().iface_expand_collapse.CurrentExpandCollapseState == 0:
-                combo.wrapper_object().iface_expand_collapse.Expand()
-            time.sleep(0.3)
-            # Use the nearest endpoint for the first and last options.
-            keys = "{END}" if index == 2 else "{HOME}" + "{DOWN}" * index
-            send_keys(keys + "{ENTER}", pause=0.2)
+            return control.is_visible() and control.is_enabled()
+
+        wait_for_state(ready, 30, "CSV mode control not ready")
+        # Mode selection is idempotent; it never starts collection or export.
+        # Reacquire UIA wrappers on every attempt, including after a popup closes.
+        for attempt in range(1, 4):
             try:
-                wait_for_state(
-                    lambda: combo.wrapper_object().iface_value.CurrentValue == label,
-                    3,
-                    "CSV mode selection not reflected",
-                )
+                if matches():
+                    return
+                window.set_focus()
+                control = combo.wrapper_object()
+                if attempt == 1:
+                    if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
+                        control.iface_expand_collapse.Expand()
+                    time.sleep(0.3)
+                    combo.wrapper_object().select(label)
+                else:
+                    if control.iface_expand_collapse.CurrentExpandCollapseState != 0:
+                        control.iface_expand_collapse.Collapse()
+                    combo.wrapper_object().click_input()
+                    time.sleep(0.3)
+                    control = combo.wrapper_object()
+                    if control.iface_expand_collapse.CurrentExpandCollapseState == 0:
+                        control.iface_expand_collapse.Expand()
+                    time.sleep(0.3)
+                    send_keys(keys + "{ENTER}", pause=0.2)
+            except transient_uia_errors + (IndexError,):
+                print(f"CSV mode attempt {attempt}: transient selection error", flush=True)
+            try:
+                wait_for_state(matches, 3, "CSV mode selection not reflected")
                 return
-            except (AssertionError, RuntimeError):
-                selected = combo.wrapper_object().iface_value.CurrentValue
-            print(f"CSV mode attempt {attempt}: match={selected == label}", flush=True)
-            if selected == label:
-                return
-        raise AssertionError(f"CSV mode mismatch: expected {label}, got {selected}")
+            except AssertionError:
+                print(f"CSV mode attempt {attempt}: selection not reflected", flush=True)
+            time.sleep(0.2)
+        raise AssertionError("CSV mode selection failed after three attempts")
     def native_export_invoke():
         global sensitive_stage
         deadline = time.monotonic() + 30
