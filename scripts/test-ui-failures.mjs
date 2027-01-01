@@ -227,3 +227,22 @@ for (const response of [true, null, "false"]) {
     assert.match(ui.element("#runtime-status").textContent, /取得許可を同期できません/);
   });
 }
+
+test("collection rejects a response belonging to another category", async () => {
+  const ui = setup(async (command, args) => {
+    if (command === "set_network_permission") return args.enabled;
+    if (command === "item_labels") return {};
+    if (command === "collect_category") return [{
+      category_id: "cpu", item_id: "computer_name", instance_id: null,
+      value: { type: "string", value: "test" }, status: "success",
+      source: "test", collected_at: "", duration_ms: null, error: null,
+    }];
+    throw new Error("Unexpected command");
+  });
+  await flush();
+  await ui.run('collect(["pc"])');
+  assert.equal(ui.run('resultsByCategory.has("pc")'), false);
+  assert.equal(ui.element("#export-button").disabled, true);
+  assert.equal(ui.element("#runtime-status").dataset.state, "error");
+  assert.match(ui.element("#runtime-status").textContent, /調査結果のカテゴリが不正/);
+});
