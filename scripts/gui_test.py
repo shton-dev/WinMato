@@ -309,21 +309,33 @@ try:
         while time.monotonic() < deadline and not destination.exists():
             time.sleep(0.5)
         if sensitive_phase:
-            sensitive_stage = "CSV file verification"
+            sensitive_stage = "CSV existence verification"
         assert destination.exists(), "CSV file was not saved"
+        if sensitive_phase:
+            sensitive_stage = "CSV export completion"
         window.child_window(auto_id="export-button", control_type="Button").wait("enabled", timeout=30)
+        if sensitive_phase:
+            sensitive_stage = "CSV BOM verification"
         raw = destination.read_bytes()
         assert raw.startswith(b"\xef\xbb\xbf"), "Missing UTF-8 BOM"
+        if sensitive_phase:
+            sensitive_stage = "CSV CRLF verification"
         assert b"\r\n" in raw, "Missing CRLF"
+        if sensitive_phase:
+            sensitive_stage = "CSV parsing"
         with destination.open(encoding="utf-8-sig", newline="") as stream:
             rows = list(csv.reader(stream))
         if mode != "PC管理台帳CSV":
+            if sensitive_phase:
+                sensitive_stage = "CSV dimensions verification"
             assert len(rows) > 1 and all(len(row) == len(rows[0]) for row in rows), "Invalid CSV dimensions"
+            if sensitive_phase:
+                sensitive_stage = "CSV header verification"
             if mode == "日本語CSV":
                 assert rows[0] == ["分類", "項目名", "対象", "取得値", "単位", "状態"]
             else:
                 assert rows[0] == ["Category", "ItemId", "ItemName", "InstanceId", "Value", "Unit", "Status", "Source", "CollectedAt", "ErrorCode", "ErrorMessage"]
-            print(f"{mode}: {len(rows)-1} data rows, header={rows[0]!r}", flush=True)
+            print(f"CSV schema verified: {mode}", flush=True)
             return
         assert len(rows) == 2 and all(len(row) == 18 for row in rows), "Invalid inventory CSV dimensions"
         assert rows[0][:7] == ["管理番号", "拠点", "会社名", "使用者", "所属部署", "設置場所", "PC名"]
