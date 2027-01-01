@@ -5,7 +5,7 @@ $valid = @{
     PackageName = "Example.WinView"
     Publisher = "CN=Example"
     PublisherDisplayName = "Example"
-    DisplayName = "WinView Tool"
+    DisplayName = "WinMato"
     StoreVersion = "1.0.0.0"
 }
 function Assert-Rejected {
@@ -22,8 +22,8 @@ Assert-Rejected @{ Store = $true } "Store mode requires all Partner Center ident
 Assert-Rejected @{ Store = $true; TestUpgrade = $true } "Store and TestUpgrade cannot be combined"
 Assert-Rejected @{ PackageName = "Example.WinView" } "Store identity arguments require -Store"
 foreach ($case in @(
-    @{ Key = "PackageName"; Value = "WinViewTool.Development"; Error = "Invalid or development package identity" },
-    @{ Key = "Publisher"; Value = "CN=WinViewTool Development"; Error = "Invalid or development package identity" },
+    @{ Key = "PackageName"; Value = "WinMato.Development"; Error = "Invalid or development package identity" },
+    @{ Key = "Publisher"; Value = "CN=WinMato Development"; Error = "Invalid or development package identity" },
     @{ Key = "PackageName"; Value = "invalid/name"; Error = "Invalid or development package identity" },
     @{ Key = "StoreVersion"; Value = "1.0.0.1"; Error = "Expected four-part Store version ending in .0" },
     @{ Key = "StoreVersion"; Value = "0.1.0.0"; Error = "Store version component out of range" },

@@ -52,7 +52,7 @@ else:
     app = subprocess.Popen(["target/release/winview-app.exe"], env=env, stdout=log, stderr=subprocess.STDOUT)
 try:
     # Native UI Automation does not depend on the WebView debugging port.
-    window = Desktop(backend="uia").window(process=app.pid, title="WinView Tool")
+    window = Desktop(backend="uia").window(process=app.pid, title="WinMato")
     window.wait("visible", timeout=30)
     window.wrapper_object().maximize()
     time.sleep(1)
@@ -288,7 +288,7 @@ try:
             expected = f"テスト会社_テスト使用者_{os.environ['COMPUTERNAME']}"
             assert Path(suggested).stem == expected or suggested == expected, f"Unexpected filename: {suggested!r}"
         else:
-            assert Path(suggested).stem == "WinView-Tool", f"Unexpected filename: {suggested!r}"
+            assert Path(suggested).stem == "WinMato", f"Unexpected filename: {suggested!r}"
             expected = "japanese" if mode == "日本語CSV" else "detail"
         destination = ((output_dir or out) / ((output_name or expected) + ".csv")).resolve()
         assert not destination.exists()
@@ -463,7 +463,7 @@ try:
         while time.monotonic() < deadline:
             handles = findwindows.find_windows(
                 backend="win32", process=app.pid,
-                title="WinView Tool - 取得許可", top_level_only=False,
+                title="WinMato - 取得許可", top_level_only=False,
                 visible_only=True, enabled_only=False,
             )
             if handles:

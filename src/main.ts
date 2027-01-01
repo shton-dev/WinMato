@@ -37,7 +37,7 @@ app.innerHTML = `
     <header class="header">
       <div>
         <p class="eyebrow">WINDOWS SYSTEM INFORMATION & DIAGNOSTICS</p>
-        <h1>WinView Tool</h1>
+        <h1>WinMato</h1>
         <p class="subtitle">Windows総合調査ツール</p>
       </div>
       <span class="version" title="Alpha版：現在はPC情報・CPU・Networkに対応">0.1.0-alpha.1</span>

@@ -191,7 +191,7 @@ async fn set_network_permission(
                 "{}を取得し、選択したCSVに保存できるようにしますか？\n許可はNetworkタブを離れるまで有効です。",
                 GROUP_LABELS[index]
             ))
-            .title("WinView Tool - 取得許可")
+            .title("WinMato - 取得許可")
             .parent(&window)
             .kind(MessageDialogKind::Warning)
             .buttons(MessageDialogButtons::OkCancelCustom(
@@ -442,7 +442,7 @@ async fn export_csv(
                 .unwrap_or_default();
             inventory_filename(&fields.company, &fields.user, pc_name)
         } else {
-            "WinView-Tool.csv".into()
+            "WinMato.csv".into()
         };
         let selected = app
             .dialog()
@@ -566,7 +566,7 @@ pub fn run() {
             export_csv
         ])
         .run(tauri::generate_context!())
-        .expect("WinView Toolの起動に失敗しました");
+        .expect("WinMatoの起動に失敗しました");
 }
 
 #[cfg(test)]

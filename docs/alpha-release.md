@@ -14,7 +14,7 @@ Appli / Printer / Device / WMI / Update / Task / Security は提供対象外。N
 
 ## リリースノート案
 
-WinView Toolの初期Alpha版です。Windows PCの基本構成、CPU、ネットワーク設定を調査し、結果をCSVとして保存できます。取得許可を明示的に設定できるほか、既存CSVの上書き防止と数式解釈対策を備えています。重要な資産管理や障害判断ではWindows標準ツール等で結果を照合してください。
+WinMatoの初期Alpha版です。Windows PCの基本構成、CPU、ネットワーク設定を調査し、結果をCSVとして保存できます。取得許可を明示的に設定できるほか、既存CSVの上書き防止と数式解釈対策を備えています。重要な資産管理や障害判断ではWindows標準ツール等で結果を照合してください。
 
 ## Microsoft Store掲載説明案
 
@@ -34,8 +34,8 @@ Windows PCのシステム情報を確認し、CSVで保存するローカル調�
 | Cargo Audit | 成功、field-offsetの既知の警告1件 |
 | Windows通常・ビルド依存関係 | field-offset / chrono を含まないことを確認 |
 
-- [Windows CI](https://github.com/shton-dev/WinView-Tool/actions/runs/52419937637)
-- [Dependency Security](https://github.com/shton-dev/WinView-Tool/actions/runs/52419937509)
+- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/52419937637)
+- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/52419937509)
 - [unsafeレビュー記録](unsafe-review.md)
 
 この記録は上記コミットのCI結果であり、将来の変更や全環境での動作を保証しません。初期化失敗、取得許可の同期失敗、書き込み後の削除失敗については専用の異常系テストが未確認です。

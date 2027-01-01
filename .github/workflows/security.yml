@@ -2,7 +2,7 @@ name: Dependency Security
 
 on:
   push:
-    branches: [main, 'codex/Codex']
+    branches: [main, 'codex/Codex', 'codex/rename-winmato']
   pull_request:
     branches: [main]
   schedule:

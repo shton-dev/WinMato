@@ -1,6 +1,6 @@
-# WinView Tool プライバシーポリシー（Alpha版・公開前確認用）
+# WinMato プライバシーポリシー（Alpha版・公開前確認用）
 
-対象: WinView Tool 0.1.0-alpha.1
+対象: WinMato 0.1.0-alpha.1
 
 ## 取得する情報
 

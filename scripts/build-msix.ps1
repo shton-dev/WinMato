@@ -1,6 +1,6 @@
 param(
     [string]$Executable = "target/release/winview-app.exe",
-    [string]$Output = "target/msix/WinView-Tool.msix",
+    [string]$Output = "target/msix/WinMato.msix",
     [switch]$TestUpgrade,
     [switch]$Store,
     [string]$PackageName,
@@ -24,20 +24,20 @@ if ($Store) {
     foreach ($value in @($PackageName, $Publisher, $PublisherDisplayName, $DisplayName, $StoreVersion)) {
         if ([string]::IsNullOrWhiteSpace($value)) { throw "Store mode requires all Partner Center identity fields and StoreVersion" }
     }
-    if ($PackageName -notmatch '^[A-Za-z0-9.-]{3,50}$' -or $PackageName -eq 'WinViewTool.Development' -or $Publisher -eq 'CN=WinViewTool Development') {
+    if ($PackageName -notmatch '^[A-Za-z0-9.-]{3,50}$' -or $PackageName -in @('WinMato.Development', 'WinViewTool.Development') -or $Publisher -in @('CN=WinMato Development', 'CN=WinViewTool Development')) {
         throw "Invalid or development package identity"
     }
     if ($StoreVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\.0$') { throw "Expected four-part Store version ending in .0" }
     $v = [version]$StoreVersion
     if ($v.Major -lt 1 -or $v.Major -gt 65535 -or $v.Minor -gt 65535 -or $v.Build -gt 65535) { throw "Store version component out of range" }
     $packageVersion = $v.ToString()
-    if (-not $PSBoundParameters.ContainsKey('Output')) { $Output = "target/msix/WinView-Tool-store.msix" }
+    if (-not $PSBoundParameters.ContainsKey('Output')) { $Output = "target/msix/WinMato-store.msix" }
 } else {
     if ($PackageName -or $Publisher -or $PublisherDisplayName -or $DisplayName -or $StoreVersion) { throw "Store identity arguments require -Store" }
-    $PackageName = "WinViewTool.Development"
-    $Publisher = "CN=WinViewTool Development"
-    $PublisherDisplayName = "WinView Tool Development"
-    $DisplayName = "WinView Tool Development"
+    $PackageName = "WinMato.Development"
+    $Publisher = "CN=WinMato Development"
+    $PublisherDisplayName = "WinMato Development"
+    $DisplayName = "WinMato Development"
 }
 $PackageName = [System.Security.SecurityElement]::Escape($PackageName)
 $Publisher = [System.Security.SecurityElement]::Escape($Publisher)
@@ -90,7 +90,7 @@ try {
   </Dependencies>
   <Resources><Resource Language="ja-jp" /></Resources>
   <Applications>
-    <Application Id="WinView" Executable="winview-app.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="WinMato" Executable="winview-app.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="$DisplayName" Description="Windows system information tool"
        Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png" BackgroundColor="transparent" />
     </Application>
