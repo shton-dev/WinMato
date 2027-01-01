@@ -60,3 +60,18 @@
 - 提出担当者による最終確認: 未実施
 
 識別情報の実値・認証情報・取得したシステム情報をここに記録しない。
+
+## 独立した成果物照合（2027-01-01）
+
+2aa4c8c のCI成果物からEXE（ID 18401197600）、開発用未署名MSIX（ID 18401187122）、生成済みロゴ（ID 18400054025）を取得した。ZIPの整合性検査に成功し、MSIX内のEXEと3種類のPNGが対応する成果物とバイト単位で一致した。
+
+| ファイル | SHA-256 |
+|---|---|
+| winmato-app.exe | `3603998c76ea46b24b72b587191a951d3c34eff8dd3fd1ac18bc849eebf10e58` |
+| WinMato.msix（開発用） | `6548a5e12a05a4642bbbf7057a7d489797471541d28250080e19ac2c382135c4` |
+
+開発用MSIXの識別名は WinMato.Development、版は0.1.0.0、x64。第三者通知文書は含まれない。正式提出には使用しない。この検査は実機起動、署名検証、Store認定の代わりではない。
+
+6f7ea73 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53139524839) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53139524951) は全5ジョブ成功。新たな通知文書草案変更のCIは別途確認する。
+
+ライセンス候補の再調査でMPL-2.0の option-ext 0.2.0 を通常依存候補に確認した。[ライセンス調査](third-party-license-review.md) に対応するソースと残課題を記録した。公開判定は引き続き未承認。

@@ -37,6 +37,8 @@ try {
   const draft = readFileSync(draftPath, "utf8");
   assert.ok(draft.startsWith("WINMATO-NOTICES-DRAFT-NOT-FOR-DISTRIBUTION\n"), "Draft marker missing");
   assert.ok(draft.includes("=== UNRESOLVED REVIEW ITEMS ==="), "Review items missing");
+  assert.ok(draft.includes("=== MPL-2.0 SOURCE AVAILABILITY REVIEW ==="), "MPL source review missing");
+  assert.ok(draft.includes("https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2"), "Pinned option-ext source missing");
   assert.equal(draft.match(/^=== Upstream .+ ===$/gm)?.length, 5, "Pinned upstream file sections missing");
 
   // A corrupted lock hash must fail before processing any texts.

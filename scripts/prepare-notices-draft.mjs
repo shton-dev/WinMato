@@ -105,6 +105,36 @@ for (const pin of pins) {
   if (blob !== pin.blob) throw new Error("Pinned license Git blob mismatch");
   append("\n=== Upstream " + pin.packages.join(", ") + " ===\n" + url + "\n" + decode(bytes) + "\n");
 }
+// Source availability candidates for MPL-covered components. Verify the actual
+// distribution and source archive availability before approving a final notice.
+const mplSourceCandidates = [
+  {
+    "name": "option-ext",
+    "version": "0.2.0",
+    "revision": "272f22fc9ea1ac6b08f01704af52c4ac338df4e2",
+    "source": "https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2",
+    "archive": "https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate",
+    "archiveSha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+  },
+  {
+    "name": "selectors",
+    "version": "0.41.0",
+    "revision": "34d25f741765a0bdb894f8271852e633299352d8",
+    "source": "https://github.com/servo/stylo/tree/34d25f741765a0bdb894f8271852e633299352d8/selectors",
+    "archive": "https://static.crates.io/crates/selectors/selectors-0.41.0.crate",
+    "archiveSha256": "8322aebea94a6cc288ff884e8a49bdbceef60206c400c6c46d22e62fc4fd91a6"
+  }
+];
+append("\n=== MPL-2.0 SOURCE AVAILABILITY REVIEW ===\n");
+for (const note of mplSourceCandidates) {
+  const pkg = packages.get(note.name + "@" + note.version);
+  if (pkg?.sourceRevision !== note.revision || pkg.license !== "MPL-2.0") {
+    throw new Error("MPL source record changed; review required");
+  }
+  append(JSON.stringify(note, null, 2) + "\n");
+}
+append("License: https://www.mozilla.org/MPL/2.0/\n");
+append("Archive hashes are recorded from Cargo.lock, not a verification of downloaded archives. Confirm source availability, any modifications and the applicable distribution obligations.\n");
 append("\n=== UNRESOLVED REVIEW ITEMS ===\n" + JSON.stringify(index.reviewItems, null, 2) + "\n");
 append("\nCheck selectors/MPL source obligations, WebView2 SDK loader redistribution terms, native components, Rust standard library, build-time generated code, and all actual distribution contents.\n");
 writeFileSync(join(directory, "THIRD-PARTY-NOTICES-DRAFT.txt"), parts.join(""), { flag: "wx" });

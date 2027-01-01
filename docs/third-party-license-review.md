@@ -51,3 +51,15 @@
 ## 草案生成の統合テスト
 
 24e8e70 の通常CI・依存関係監査の全5ジョブ成功を確認。mainのWindows CIで固定上流ファイルの取得・照合とローカル草案生成を実行し、ハッシュ不一致を拒否するテストを追加した。検査終了後は一時ディレクトリを削除し、本文を公開成果物に含めない。新規テストの成功および正式通知文書の確定は未確認。
+
+## 2027-01-01 CI成果物の独立確認
+
+[2aa4c8c のWindows CI](https://github.com/shton-dev/WinMato/actions/runs/53138125367) の dependency-license-inventory 成果物（ID 18401690710）を取得・解析した。Rust 252件のうち appNormalWithoutProcMacros=true は152件（ワークスペース自体を除く）。npm 78件のうち非devは @tauri-apps/api 2.13.0 の1件。配布物への実際の含有を保証しない。
+
+通常依存候補に **option-ext 0.2.0（MPL-2.0）** が存在することを確認した。selectors 0.41.0 は通常依存候補外だが、生成物への含有を別途確認する。MPL-2.0の3.2条に従い、対象コードを実行形式で配布する場合は利用者が対応ソースを取得できるようにする。WinMato全体のライセンス変更を意味しない。
+
+- option-ext: [固定ソース](https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2)、[LICENSE.txt](https://github.com/soc/option-ext/blob/272f22fc9ea1ac6b08f01704af52c4ac338df4e2/LICENSE.txt) の存在と本文を確認。crateのチェックサム（Cargo.lock）: `04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d`。
+- selectors: [固定ソース](https://github.com/servo/stylo/tree/34d25f741765a0bdb894f8271852e633299352d8/selectors)。crateのチェックサム（Cargo.lock）: `8322aebea94a6cc288ff884e8a49bdbceef60206c400c6c46d22e62fc4fd91a6`。
+- [MPL-2.0本文](https://www.mozilla.org/en-US/MPL/2.0/)・[Mozilla FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) を確認。アーカイブの実際の取得・ハッシュ検証、改変の有無、必要なソース提供方法は正式通知文書の確定前に確認する。草案生成に上記ソース情報を追加した。
+
+WebView2の上流リポジトリにx64向けローダーを含むディレクトリがあることを確認したが、SDK由来のライセンス・第三者通知の版対応と実際のリンク方式は未確定。正式な第三者通知文書は未承認。
