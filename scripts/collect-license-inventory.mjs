@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, basename } from "node:path";
+import { dirname, join, basename, resolve, relative, isAbsolute } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const result = spawnSync("cargo", [
   "metadata", "--locked", "--format-version", "1",
@@ -32,12 +34,38 @@ function candidates(directory) {
     .map(entry => entry.name).sort();
 }
 
+// Inspect actual files without publishing their contents or local absolute paths.
+function inspectFiles(directory, declared = null) {
+  if (!existsSync(directory)) return { installed: false, files: [], reviewRequired: true };
+  const root = realpathSync(directory);
+  const names = new Set(candidates(root));
+  if (declared) names.add(declared);
+  const files = [...names].sort().map(name => {
+    const path = resolve(root, name);
+    const rel = relative(root, path);
+    if (!rel || rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || isAbsolute(rel)) {
+      return { name: basename(name), status: "outside-package" };
+    }
+    if (!existsSync(path)) return { name: rel, status: "missing" };
+    const info = lstatSync(path);
+    if (!info.isFile() || info.size > 4 * 1024 * 1024) return { name: rel, status: "unsupported-file" };
+    const actual = relative(root, realpathSync(path));
+    if (actual === ".." || actual.startsWith("../") || actual.startsWith("..\\") || isAbsolute(actual)) {
+      return { name: rel, status: "outside-package" };
+    }
+    const bytes = readFileSync(path);
+    return { name: rel, status: "read", bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+  return { installed: true, files, reviewRequired: files.length === 0 || files.some(file => file.status !== "read") };
+}
+
 const rust = metadata.packages
   .filter(pkg => reachable.has(pkg.id) && !workspace.has(pkg.id))
   .map(pkg => ({
     name: pkg.name, version: pkg.version, license: pkg.license ?? null,
     declaredLicenseFile: pkg.license_file ? basename(pkg.license_file) : null,
     candidateFiles: candidates(dirname(pkg.manifest_path)),
+    evidence: inspectFiles(dirname(pkg.manifest_path), pkg.license_file ? relative(dirname(pkg.manifest_path), resolve(dirname(pkg.manifest_path), pkg.license_file)) : null),
   })).sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 
 const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
@@ -48,12 +76,19 @@ const npm = Object.entries(lock.packages).filter(([path]) => path !== "").map(([
   license: pkg.license ?? null,
   dev: pkg.dev === true,
   optional: pkg.optional === true,
+  evidence: inspectFiles(path),
 })).sort((a, b) => a.name.localeCompare(b.name) || String(a.version).localeCompare(String(b.version)));
 
 const report = {
   target: "x86_64-pc-windows-msvc",
   scope: "Review inventory, not an exact binary bill of materials. Rust normal/build dependency candidates; npm all locked packages including build and optional dependencies.",
-  limitation: "License expressions and filenames are metadata only. Review actual license texts, notices, bundled native components, Rust standard library, and distribution obligations separately.",
+  limitation: "License expressions and file hashes are review evidence only; file contents are not published. Review actual license texts, notices, bundled native components, Rust standard library, and distribution obligations separately.",
+  reviewSummary: {
+    rustMissingDeclaration: rust.filter(pkg => !pkg.license && !pkg.declaredLicenseFile).length,
+    rustFileReviewRequired: rust.filter(pkg => pkg.evidence.reviewRequired).length,
+    npmNotInstalled: npm.filter(pkg => !pkg.evidence.installed).length,
+    npmInstalledFileReviewRequired: npm.filter(pkg => pkg.evidence.installed && pkg.evidence.reviewRequired).length,
+  },
   rust, npm,
 };
 mkdirSync("target/release-review", { recursive: true });
