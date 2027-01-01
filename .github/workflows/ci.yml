@@ -106,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WinMato-windows-x64
-          path: target/release/winview-app.exe
+          path: target/release/winmato-app.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -185,15 +185,15 @@ jobs:
             $installed = Get-AppxPackage -Name 'WinMato.Development'
             if (-not $installed) { throw 'Package not installed' }
             $installed | Select-Object Name, Version, Architecture, Status | Format-List
-            if ((Get-FileHash (Join-Path $installed.InstallLocation 'winview-app.exe')).Hash -ne (Get-FileHash 'target/release/winview-app.exe').Hash) { throw 'Installed executable mismatch' }
+            if ((Get-FileHash (Join-Path $installed.InstallLocation 'winmato-app.exe')).Hash -ne (Get-FileHash 'target/release/winmato-app.exe').Hash) { throw 'Installed executable mismatch' }
             $aumid = "$($installed.PackageFamilyName)!WinMato"
-            $exePath = Join-Path $installed.InstallLocation 'winview-app.exe'
+            $exePath = Join-Path $installed.InstallLocation 'winmato-app.exe'
             Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
             $deadline = (Get-Date).AddSeconds(60)
             $app = $null
             do {
               Start-Sleep -Seconds 1
-              $app = Get-Process -Name 'winview-app' -ErrorAction SilentlyContinue |
+              $app = Get-Process -Name 'winmato-app' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinMato' } |
                 Select-Object -First 1
             } until ($app -or (Get-Date) -ge $deadline)
@@ -221,15 +221,15 @@ jobs:
             Add-AppxPackage -Path $upgrade -ErrorAction Stop
             $updated = Get-AppxPackage -Name 'WinMato.Development'
             if (-not $updated -or [version]$updated.Version -ne $expected -or $updated.PackageFamilyName -ne $installed.PackageFamilyName -or $updated.Publisher -ne $installed.Publisher -or $updated.Architecture -ne $installed.Architecture) { throw 'Package upgrade identity or version mismatch' }
-            if ((Get-FileHash (Join-Path $updated.InstallLocation 'winview-app.exe')).Hash -ne (Get-FileHash 'target/release/winview-app.exe').Hash) { throw 'Updated executable mismatch' }
+            if ((Get-FileHash (Join-Path $updated.InstallLocation 'winmato-app.exe')).Hash -ne (Get-FileHash 'target/release/winmato-app.exe').Hash) { throw 'Updated executable mismatch' }
             Write-Host "Package upgraded from $oldVersion to $($updated.Version)"
-            $exePath = Join-Path $updated.InstallLocation 'winview-app.exe'
+            $exePath = Join-Path $updated.InstallLocation 'winmato-app.exe'
             Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$aumid"
             $deadline = (Get-Date).AddSeconds(60)
             $app = $null
             do {
               Start-Sleep -Seconds 1
-              $app = Get-Process -Name 'winview-app' -ErrorAction SilentlyContinue |
+              $app = Get-Process -Name 'winmato-app' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -eq $exePath -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'WinMato' } |
                 Select-Object -First 1
             } until ($app -or (Get-Date) -ge $deadline)

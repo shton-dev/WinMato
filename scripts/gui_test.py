@@ -49,7 +49,7 @@ if packaged_pid:
 
     app = PackagedProcess(int(packaged_pid))
 else:
-    app = subprocess.Popen(["target/release/winview-app.exe"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    app = subprocess.Popen(["target/release/winmato-app.exe"], env=env, stdout=log, stderr=subprocess.STDOUT)
 try:
     # Native UI Automation does not depend on the WebView debugging port.
     window = Desktop(backend="uia").window(process=app.pid, title="WinMato")

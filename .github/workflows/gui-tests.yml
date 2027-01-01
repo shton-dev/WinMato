@@ -26,10 +26,10 @@ jobs:
           path: target/release
       - name: Verify downloaded executable
         run: |
-          if (-not (Test-Path target/release/winview-app.exe)) {
+          if (-not (Test-Path target/release/winmato-app.exe)) {
             throw "Windows CI executable not found"
           }
-          Get-FileHash target/release/winview-app.exe -Algorithm SHA256 |
+          Get-FileHash target/release/winmato-app.exe -Algorithm SHA256 |
             Format-List | Out-File gui-test-results/executable-sha256.txt
       - name: Install GUI test client
         run: python -m pip install pillow==11.2.1 pywinauto==0.6.9

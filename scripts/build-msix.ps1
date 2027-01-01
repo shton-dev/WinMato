@@ -1,5 +1,5 @@
 param(
-    [string]$Executable = "target/release/winview-app.exe",
+    [string]$Executable = "target/release/winmato-app.exe",
     [string]$Output = "target/msix/WinMato.msix",
     [switch]$TestUpgrade,
     [switch]$Store,
@@ -53,7 +53,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("winview-msix-" + [guid]::NewGuid
 $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
-    Copy-Item $exe "$stage/winview-app.exe"
+    Copy-Item $exe "$stage/winmato-app.exe"
     $logos = @{
         44 = "Square44x44Logo.png"
         50 = "StoreLogo.png"
@@ -90,7 +90,7 @@ try {
   </Dependencies>
   <Resources><Resource Language="ja-jp" /></Resources>
   <Applications>
-    <Application Id="WinMato" Executable="winview-app.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="WinMato" Executable="winmato-app.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="$DisplayName" Description="Windows system information tool"
        Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png" BackgroundColor="transparent" />
     </Application>
