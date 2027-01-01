@@ -151,6 +151,29 @@ jobs:
       - name: MSIX引数の異常系テスト
         shell: powershell
         run: ./scripts/test-msix-arguments.ps1
+      - name: ライセンス通知ファイル同梱の検証
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $notice = Join-Path $env:RUNNER_TEMP 'winmato-notice-fixture.txt'
+          $package = Join-Path $env:RUNNER_TEMP 'winmato-notice-fixture.msix'
+          try {
+            [IO.File]::WriteAllText($notice, 'Synthetic packaging fixture; not a license.')
+            ./scripts/build-msix.ps1 -ThirdPartyNotices $notice -Output $package
+            $zip = [IO.Compression.ZipFile]::OpenRead($package)
+            try {
+              $entry = $zip.GetEntry('THIRD-PARTY-NOTICES.txt')
+              if ($null -eq $entry) { throw 'Notice entry missing' }
+              $reader = [IO.StreamReader]::new($entry.Open())
+              try {
+                if ($reader.ReadToEnd() -cne [IO.File]::ReadAllText($notice)) { throw 'Notice content mismatch' }
+              } finally { $reader.Dispose() }
+            } finally { $zip.Dispose() }
+            Write-Host 'Notice packaging verified using synthetic fixture'
+          } finally {
+            Remove-Item -LiteralPath $notice,$package -Force -ErrorAction SilentlyContinue
+          }
       - name: 開発検証用MSIXを生成
         shell: powershell
         run: ./scripts/build-msix.ps1

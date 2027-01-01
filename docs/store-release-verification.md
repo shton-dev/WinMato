@@ -38,6 +38,18 @@ node scripts/collect-license-inventory.mjs
 
 CargoのWindows向け解決グラフ（normal/build候補）とnpmのロックファイル（開発・optional含む）を集計し、target/release-review/dependency-licenses.json に記録する。宣言されたライセンス式、候補ファイル名を確認するための資料であり、配布物の正確な構成表や著作権表示の代わりではない。実際のLICENSE/NOTICE本文、ネイティブライブラリ、Rust標準ライブラリなどを確認し、必要な表示・同梱を確定する。Cargo.tomlのworkspace licenseはMITだが、ルートLICENSEは確認できていない。権利者の承認を得て確定する。
 
+### 本文の収集と同梱（レビュー必須）
+
+```powershell
+node scripts/collect-license-inventory.mjs --collect-texts
+```
+
+新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。公開CIでは本文収集モードを使わない。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
+
+権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに原文を同梱する。通知文書が確認されていない場合は提出不可とする運用であり、現時点で自動的な適合判定・提出ゲートは実装していない。CIでは架空の通知文書だけで同梱処理を検証する。
+
+2027-01-01: コミット dfbc8adba5df00193e6b7c93cf1ad95952407f3c の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53130692627) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53130692719) が成功。ライセンス検査候補は Rust 252件・npm 78件。全本文の法的レビューは未完了。
+
 ## WebView2
 
 現状の手動MSIX生成はWebView2を同梱しない。Windows 11ではEvergreen RuntimeがOSの一部として提供される。対象とするWindows 10・Server・管理環境では利用可能なランタイム、サポート範囲、起動時の挙動を別々に確認する。欠落環境の扱いは未決定。App Installer向け依存宣言をそのままStore対応とみなさない。自動ダウンロードや設定変更をアプリへ追加していない。

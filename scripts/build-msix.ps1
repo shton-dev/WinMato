@@ -7,7 +7,8 @@ param(
     [string]$Publisher,
     [string]$PublisherDisplayName,
     [string]$DisplayName,
-    [string]$StoreVersion
+    [string]$StoreVersion,
+    [string]$ThirdPartyNotices
 )
 $ErrorActionPreference = "Stop"
 $exe = (Resolve-Path $Executable).Path
@@ -54,6 +55,18 @@ $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
     Copy-Item $exe "$stage/winmato-app.exe"
+    if ($PSBoundParameters.ContainsKey('ThirdPartyNotices')) {
+        if ([string]::IsNullOrWhiteSpace($ThirdPartyNotices) -or
+            -not (Test-Path -LiteralPath $ThirdPartyNotices -PathType Leaf)) {
+            throw "Third-party notices file missing"
+        }
+        $notice = Get-Item -LiteralPath $ThirdPartyNotices
+        if ($notice.Length -eq 0 -or $notice.Length -gt 64MB -or
+            ($notice.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Invalid third-party notices file"
+        }
+        Copy-Item -LiteralPath $notice.FullName -Destination "$stage/THIRD-PARTY-NOTICES.txt"
+    }
     $logos = @{
         44 = "Square44x44Logo.png"
         50 = "StoreLogo.png"

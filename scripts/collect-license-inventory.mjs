@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, basename, resolve, relative, isAbsolute } from "node:path";
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, mkdtempSync } from "node:fs";
 import { createHash } from "node:crypto";
 
+const args = process.argv.slice(2);
+if (args.some(arg => arg !== "--collect-texts") || args.length > 1) {
+  throw new Error("Usage: node scripts/collect-license-inventory.mjs [--collect-texts]");
+}
+const collectTexts = args.includes("--collect-texts");
 const result = spawnSync("cargo", [
   "metadata", "--locked", "--format-version", "1",
   "--filter-platform", "x86_64-pc-windows-msvc",
@@ -34,7 +39,12 @@ function candidates(directory) {
     .map(entry => entry.name).sort();
 }
 
-// Inspect actual files without publishing their contents or local absolute paths.
+// Text collection is opt-in and kept in a fresh local review directory.
+mkdirSync("target/release-review", { recursive: true });
+const reviewDir = collectTexts ? mkdtempSync(join("target/release-review", "license-texts-")) : null;
+let collectedBytes = 0;
+let collectedFiles = 0;
+// Public inventory contains relative names and hashes, not text or absolute paths.
 function inspectFiles(directory, declared = null) {
   if (!existsSync(directory)) return { installed: false, files: [], reviewRequired: true };
   const root = realpathSync(directory);
@@ -54,7 +64,14 @@ function inspectFiles(directory, declared = null) {
       return { name: rel, status: "outside-package" };
     }
     const bytes = readFileSync(path);
-    return { name: rel, status: "read", bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+    const evidence = { name: rel, status: "read", bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+    if (reviewDir) {
+      collectedBytes += bytes.length;
+      if (collectedBytes > 64 * 1024 * 1024) throw new Error("License text collection exceeds size limit");
+      evidence.reviewCopy = String(++collectedFiles).padStart(5, "0") + ".license";
+      writeFileSync(join(reviewDir, evidence.reviewCopy), bytes, { flag: "wx" });
+    }
+    return evidence;
   });
   return { installed: true, files, reviewRequired: files.length === 0 || files.some(file => file.status !== "read") };
 }
@@ -93,4 +110,9 @@ const report = {
 };
 mkdirSync("target/release-review", { recursive: true });
 writeFileSync("target/release-review/dependency-licenses.json", JSON.stringify(report, null, 2) + "\n");
+if (reviewDir) {
+  writeFileSync(join(reviewDir, "index.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+  console.log(`Local review copies: ${collectedFiles} files. Review directory: ${reviewDir}`);
+}
 console.log(`License inventory generated: Rust ${rust.length}, npm ${npm.length}; review required.`);
+console.log("Review summary:", JSON.stringify(report.reviewSummary));
