@@ -407,6 +407,9 @@ async function collect(categories: string[]): Promise<void> {
           collectionLevel: level,
           networkPermissions: permissions.map(([key]) => key),
         });
+        if (!Array.isArray(items) || items.some(item => !item || item.category_id !== category)) {
+          throw new Error("調査結果のカテゴリが不正です");
+        }
         const current = grantedPermissions();
         const retained = items.filter(item => {
           const key = groupForItem.get(item.item_id);
