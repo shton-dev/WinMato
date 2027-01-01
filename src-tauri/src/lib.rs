@@ -359,8 +359,12 @@ fn resolve_export_items(
     if keys.is_empty() || keys.len() > MAX_EXPORT_ITEMS {
         return Err("CSV保存対象の件数が不正です".into());
     }
-    let index: std::collections::BTreeMap<_, _> =
-        cached.iter().map(|item| (export_key(item), item)).collect();
+    let mut index = std::collections::BTreeMap::new();
+    for item in cached {
+        if index.insert(export_key(item), item).is_some() {
+            return Err("取得済みのCSV項目が重複しています".into());
+        }
+    }
     let mut seen = std::collections::BTreeSet::new();
     let mut resolved = Vec::with_capacity(keys.len());
     for key in keys {
@@ -618,10 +622,11 @@ mod tests {
         let cached = [original.clone()];
         assert_eq!(
             resolve_export_items(vec![key.clone()], &cached).unwrap(),
-            vec![original]
+            vec![original.clone()]
         );
         assert!(resolve_export_items(vec![key.clone()], &[]).is_err());
-        assert!(resolve_export_items(vec![key.clone(), key], &cached).is_err());
+        assert!(resolve_export_items(vec![key.clone(), key.clone()], &cached).is_err());
+        assert!(resolve_export_items(vec![key], &[original.clone(), original]).is_err());
     }
 
     #[test]
