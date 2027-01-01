@@ -70,6 +70,6 @@ Partner Centerの登録と正式なパッケージ識別情報の確定まで、
 - [ ] Store向けMSIXのバージョン・署名・認定テストを確認
 - [ ] 公開範囲とリリース内容を承認して申請
 
-開発用MSIX（WinViewTool.Development、テスト証明書）はStore向け正式パッケージではありません。テスト用の証明書を一般利用者にインストールさせないでください。Store固有の識別子は推測で設定しません。
+開発用MSIX（WinMato.Development、テスト証明書）はStore向け正式パッケージではありません。テスト用の証明書を一般利用者にインストールさせないでください。Store固有の識別子は推測で設定しません。
 
 公式資料: https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist

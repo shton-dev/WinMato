@@ -7,7 +7,7 @@
 
 ## 1. 目的
 
-WinView Toolの初期ソース構造を定義し、Rust Workspace・Tauri 2・Vite・TypeScriptを最小構成で接続する。調査機能はまだ実装せず、各層の依存方向と起動経路を確立する。
+WinMatoの初期ソース構造を定義し、Rust Workspace・Tauri 2・Vite・TypeScriptを最小構成で接続する。調査機能はまだ実装せず、各層の依存方向と起動経路を確立する。
 
 ## 2. 初期構成
 
