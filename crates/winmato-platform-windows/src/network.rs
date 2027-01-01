@@ -203,7 +203,7 @@ mod route_api {
             return Err(format!("GetIpForwardTable2 failed: Win32 error {result:?}"));
         }
         if table.0.is_null() {
-            return Ok(Vec::new());
+            return Err("GetIpForwardTable2 returned a null table".into());
         }
 
         let count = unsafe { (*table.0).NumEntries as usize };
@@ -211,7 +211,10 @@ mod route_api {
         if count > 100_000 {
             return Err("Route table exceeds collection limit".into());
         }
-        let mut routes = Vec::with_capacity(count);
+        let mut routes = Vec::new();
+        routes
+            .try_reserve_exact(count)
+            .map_err(|_| "Route table allocation failed".to_owned())?;
         for index in 0..count {
             // Table2の可変長配列はAPI所有メモリ。各要素は構造体境界で読み取る。
             let row = unsafe { first.add(index).read_unaligned() };
@@ -331,8 +334,15 @@ mod interface_api {
                 return Err("GetAdaptersAddresses buffer too large".into());
             }
             let size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
-            let count = (bytes as usize).div_ceil(size);
-            let mut buffer = vec![IP_ADAPTER_ADDRESSES_LH::default(); count.max(1)];
+            let count = (bytes as usize).div_ceil(size).max(1);
+            if count * size > 16 * 1024 * 1024 {
+                return Err("GetAdaptersAddresses buffer too large".into());
+            }
+            let mut buffer = Vec::new();
+            buffer
+                .try_reserve_exact(count)
+                .map_err(|_| "GetAdaptersAddresses allocation failed".to_owned())?;
+            buffer.resize(count, IP_ADAPTER_ADDRESSES_LH::default());
             let capacity = bytes as usize;
             let status = unsafe {
                 GetAdaptersAddresses(0, flags, None, Some(buffer.as_mut_ptr()), &mut bytes)
@@ -345,6 +355,9 @@ mod interface_api {
             }
             if status != ERROR_SUCCESS.0 {
                 return Err(format!("GetAdaptersAddresses failed: {status}"));
+            }
+            if bytes as usize > capacity {
+                return Err("Invalid GetAdaptersAddresses returned size".into());
             }
             let mut result = Vec::new();
             let mut current = buffer.as_ptr();
@@ -411,7 +424,7 @@ mod interface_api {
             return Err(format!("GetIpInterfaceTable failed: {result:?}"));
         }
         if table.0.is_null() {
-            return Ok(Vec::new());
+            return Err("GetIpInterfaceTable returned a null table".into());
         }
 
         let count = unsafe { (*table.0).NumEntries as usize };
@@ -420,7 +433,11 @@ mod interface_api {
             return Err("Invalid interface table size or alignment".into());
         }
         // API所有の可変長テーブル。解放前に行をコピーする。
-        Ok(unsafe { std::slice::from_raw_parts(first, count) }.to_vec())
+        let mut rows = Vec::new();
+        rows.try_reserve_exact(count)
+            .map_err(|_| "Interface table allocation failed".to_owned())?;
+        rows.extend_from_slice(unsafe { std::slice::from_raw_parts(first, count) });
+        Ok(rows)
     }
 }
 
