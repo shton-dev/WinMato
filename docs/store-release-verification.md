@@ -30,6 +30,18 @@ try {
 
 出力は target/msix/WinMato-store.msix。認証情報ではない識別子も完成したパッケージに含まれる。非公開の保管場所で管理し、提出はアカウントの契約・年齢要件と権限を確認してから実施する。自動提出はしない。
 
+### パッケージの内容検証
+
+build-msix.ps1 は生成直後に verify-msix-payload.ps1 を呼び出し、ZIP内の実行ファイル・3種類のロゴ・指定した通知文書のサイズとSHA-256を元ファイルと照合する。重複したエントリ、必要なMSIXメタデータの欠落も拒否する。不一致の場合は生成物を削除して失敗とする。Storeの署名・認定や全エントリの安全性を保証するものではない。正式提出候補は確認済みの通知文書を指定し、必要な配布条件の確認後に生成する。
+
+再確認時は次のコマンドを使用する（確認済みの通知文書と同じビルドのEXE・ロゴが必要）。
+
+```powershell
+./scripts/verify-msix-payload.ps1 -Package target/msix/WinMato-submission-candidate.msix -ThirdPartyNotices $noticePath
+```
+
+2027-01-01: 9f4b05f の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53137262963) では草案生成・上流5ファイル照合・2異常系・MSIX同梱テストが成功した。確認時点でGUI検証は実行中。新規のペイロード検証は次回CIで確認する。
+
 ## 第三者ライセンス
 
 ```powershell

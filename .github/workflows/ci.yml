@@ -178,6 +178,17 @@ jobs:
                 if ($reader.ReadToEnd() -cne [IO.File]::ReadAllText($notice)) { throw 'Notice content mismatch' }
               } finally { $reader.Dispose() }
             } finally { $zip.Dispose() }
+            # Change one byte without changing the expected file length.
+            $bytes = [IO.File]::ReadAllBytes($notice)
+            $bytes[0] = $bytes[0] -bxor 1
+            [IO.File]::WriteAllBytes($notice, $bytes)
+            $rejected = $false
+            try { ./scripts/verify-msix-payload.ps1 -Package $package -ThirdPartyNotices $notice }
+            catch {
+              if ($_.Exception.Message -ne 'Package payload hash mismatch') { throw }
+              $rejected = $true
+            }
+            if (-not $rejected) { throw 'Modified expected notice was accepted' }
             Write-Host 'Notice packaging verified using synthetic fixture'
           } finally {
             Remove-Item -LiteralPath $notice,$package -Force -ErrorAction SilentlyContinue

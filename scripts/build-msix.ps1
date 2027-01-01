@@ -129,6 +129,14 @@ try {
     New-Item -ItemType Directory -Path (Split-Path $destination) -Force | Out-Null
     & $makeAppx.FullName pack /d $stage /p $destination /o
     if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed: $LASTEXITCODE" }
+    $verifyArgs = @{ Package = $destination; Executable = $exe }
+    if ($null -ne $notice) { $verifyArgs.ThirdPartyNotices = $notice.FullName }
+    try {
+        & (Join-Path $PSScriptRoot "verify-msix-payload.ps1") @verifyArgs
+    } catch {
+        Remove-Item -LiteralPath $destination -Force
+        throw "MSIX payload verification failed"
+    }
     Get-FileHash $destination -Algorithm SHA512
 } finally {
     Remove-Item $stage -Recurse -Force
