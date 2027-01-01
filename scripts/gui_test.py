@@ -229,13 +229,13 @@ try:
                     if actual == value:
                         break
                     time.sleep(0.2)
-                print(f"Inventory input: {label}, attempt {attempt}, value={actual!r}", flush=True)
+                print(f"Inventory input: {label}, attempt {attempt}, match={actual == value}", flush=True)
                 if actual == value:
                     break
-            assert actual == value, f"Inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
+            assert actual == value, f"Inventory value mismatch: {label}"
         for label, value in fields:
             actual = window.child_window(title=label, control_type="Edit").wrapper_object().get_value()
-            assert actual == value, f"Final inventory value mismatch: {label}: expected {value!r}, got {actual!r}"
+            assert actual == value, f"Final inventory value mismatch: {label}"
     def native_cancel():
         window.child_window(title="キャンセル", control_type="Button").wrapper_object().invoke()
         def inventory_closed():
