@@ -85,6 +85,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: 第三者ライセンス確認資料を生成
+        run: node scripts/collect-license-inventory.mjs
+
+      - name: ライセンス確認資料を保存
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-dependency-license-inventory
+          path: target/release-review/dependency-licenses.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: UI異常系テスト
         run: node --test scripts/test-ui-failures.mjs
 
