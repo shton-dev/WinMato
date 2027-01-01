@@ -104,6 +104,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: WebView2 SDKローダーの版別照合
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/verify-webview2-sdk.ps1
+
+      - name: SDK照合結果を保存
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WinMato-webview2-sdk-evidence
+          path: target/release-review/webview2-sdk-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: UI異常系テスト
         run: node --test scripts/test-ui-failures.mjs
 

@@ -83,3 +83,11 @@ WebView2: webview2-com-sys 0.39.1 の上流コミット edc2caf の [SDK更新�
 [該当NuGetパッケージ](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47) と [版別ライセンス](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License) を確認した。BSD-3-Clause型の条件で、バイナリ再配布には著作権表示・条件・免責条項の保持が必要。Microsoftの名称を無断の推奨表示に利用しない。SDK版の根拠とライセンスへのリンクを草案に追加した。NuGetアーカイブは現環境から取得できず、実際のローダーバイナリとの一致・最終リンク内容・追加通知の有無は未確認。最終文書の承認前にこれらを確認し、該当する原文を通知文書へ収録する。Evergreen Runtime本体の条件とSDKの条件は別である。
 
 参照: [Microsoftの静的リンク資料](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/static)、[MPL 2.0本文](https://www.mozilla.org/en-US/MPL/2.0/)、[Cargo tree公式資料](https://doc.rust-lang.org/cargo/commands/cargo-tree.html)。今回の追加検証結果は次回CIで確認する。
+
+## 2027-01-01 SDKバイナリ照合の追加
+
+267e4da の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53144947383) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53144947382) は全5ジョブ成功。MPL全5件とSDK版情報の草案検証も成功した。
+
+NuGet公式の [Microsoft.Web.WebView2 1.0.3800.47](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47) の掲載は再確認したが、今回も作業環境で api.nuget.org の名前解決ができず、アーカイブを取得できなかった。版別ライセンスページも今回の閲覧では取得できなかった。以前のライセンス調査記録は残し、原文の最終確認は未完了とする。
+
+mainのWindows CIに verify-webview2-sdk.ps1 を追加した。固定したcrate版・ソースリビジョンを確認し、公式NuGetアーカイブのx64ローダー3ファイルとCargo展開済みの同名ファイルのサイズ・SHA-256を照合する。通知候補のアーカイブ内ファイル名・サイズ・ハッシュだけをJSONに記録する。SDKアーカイブは一時ディレクトリに保持して削除し、SDK本体や通知本文は公開成果物に含めない。成功は次のCIで確認する。この検査は署名、最終EXEへのリンク内容、ライセンス適合を証明しない。
