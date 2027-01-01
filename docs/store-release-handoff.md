@@ -83,3 +83,9 @@
 [第三者ライセンス調査](third-party-license-review.md) にMPL-2.0の全5候補とWebView2 SDK 1.0.3800.47の版別ライセンス根拠を追記した。草案更新のCI、正式通知文書の確認、公開用サポート窓口・適用日、正式MSIX・実機検証は引き続き未完了。公開判定は未承認。
 
 267e4da の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53144947383) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53144947382) は全5ジョブ成功。SDK実体照合を追加した後のCIは未確認。正式通知文書、正式パッケージ、実機受入、掲載資料、公開資格・権限の確認は残る。
+
+## 最終準備の現状（2027-01-01）
+
+96b1a9e の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53151638006) は check 成功、確認時点でmsix・gui-tests 実行中。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53151637923) は2ジョブ成功。WebView2 SDK 1.0.3800.47のx64ローダー3件の一致を確認し、LICENSE.txtとNOTICE.txtのハッシュを[ライセンス調査](third-party-license-review.md)に記録した。正式通知文書の原文・配布範囲の確認は未完了。
+
+[Store掲載情報](store-submission.md) に転記用の概要・リリースノート・機能説明・審査用情報を整理した。Microsoftの[公開準備チェックリスト](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist) と[提出手順](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission)を照合した。正式ポリシーURL、実際のスクリーンショット、正式MSIX、実機受入、発行元の契約資格・権限は未確定。既存の手順を使用し、同種の検証スクリプトや工程は増やさない。

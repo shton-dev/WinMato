@@ -91,3 +91,14 @@ WebView2: webview2-com-sys 0.39.1 の上流コミット edc2caf の [SDK更新�
 NuGet公式の [Microsoft.Web.WebView2 1.0.3800.47](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47) の掲載は再確認したが、今回も作業環境で api.nuget.org の名前解決ができず、アーカイブを取得できなかった。版別ライセンスページも今回の閲覧では取得できなかった。以前のライセンス調査記録は残し、原文の最終確認は未完了とする。
 
 mainのWindows CIに verify-webview2-sdk.ps1 を追加した。固定したcrate版・ソースリビジョンを確認し、公式NuGetアーカイブのx64ローダー3ファイルとCargo展開済みの同名ファイルのサイズ・SHA-256を照合する。通知候補のアーカイブ内ファイル名・サイズ・ハッシュだけをJSONに記録する。SDKアーカイブは一時ディレクトリに保持して削除し、SDK本体や通知本文は公開成果物に含めない。成功は次のCIで確認する。この検査は署名、最終EXEへのリンク内容、ライセンス適合を証明しない。
+
+## SDK実体照合の結果（2027-01-01）
+
+[Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53151638006) のSDK照合工程が成功した。成果物 WinMato-webview2-sdk-evidence（ID 18405923150）を取得してJSONを確認。SDK 1.0.3800.47 のアーカイブ SHA-256 は `56c9f26bdd07916a2d1949fb58a5c7e434dfa1173577dca879206050c4e718db`。Cargo側のx64ローダー3ファイルとNuGet側の同名ファイルのサイズ・SHA-256はすべて一致した。
+
+| SDK内ファイル | サイズ（bytes） | SHA-256 |
+|---|---:|---|
+| LICENSE.txt | 1487 | `0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55` |
+| NOTICE.txt | 3894 | `106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90` |
+
+通知候補2ファイルを特定できた。既存の草案収集・SDK照合を利用し、正式通知文書には適用される原文を収録する。今回取得した成果物はハッシュのみであり、原文本文は取得できていない。ローカル環境からNuGet・crates.ioのダウンロードを再試行したがDNS解決失敗。ライセンス適合の承認は行っていない。新しい自動化・検証手順は追加しない。
