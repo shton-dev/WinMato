@@ -25,16 +25,23 @@ fn enumerate<T: Default + Clone>(
     initialize: impl Fn(&mut T, u32),
 ) -> Result<Vec<T>, String> {
     let size = std::mem::size_of::<T>();
+    if size == 0 || size > MAX_BUFFER_BYTES {
+        return Err("Invalid RAS enumeration row size".into());
+    }
     let mut bytes = size as u32;
     for _ in 0..4 {
         if bytes as usize > MAX_BUFFER_BYTES {
             return Err("RAS enumeration buffer too large".into());
         }
-        let mut rows = vec![T::default(); (bytes as usize).div_ceil(size).max(1)];
-        let capacity = rows.len() * size;
+        let count = (bytes as usize).div_ceil(size).max(1);
+        let capacity = count * size;
         if capacity > MAX_BUFFER_BYTES {
             return Err("RAS enumeration buffer too large".into());
         }
+        let mut rows = Vec::new();
+        rows.try_reserve_exact(count)
+            .map_err(|_| "RAS enumeration buffer allocation failed".to_owned())?;
+        rows.resize(count, T::default());
         bytes = capacity as u32;
         initialize(&mut rows[0], size as u32);
         let mut count = 0;
@@ -220,6 +227,26 @@ mod tests {
             |_, _| {},
         );
         assert!(oversized_bytes.is_err());
+    }
+
+    #[test]
+    fn enumeration_rejects_zero_sized_rows() {
+        assert!(enumerate::<()>(|_, _, _| panic!("unexpected query"), |_, _| {}).is_err());
+    }
+
+    #[test]
+    fn enumeration_rejects_oversized_buffer_before_retry() {
+        let mut calls = 0;
+        let result = enumerate::<u32>(
+            |_, bytes, _| {
+                calls += 1;
+                *bytes = MAX_BUFFER_BYTES as u32 + 1;
+                BUFFER_TOO_SMALL
+            },
+            |_, _| {},
+        );
+        assert!(result.is_err());
+        assert_eq!(calls, 1);
     }
 
     #[test]
