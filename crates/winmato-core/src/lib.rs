@@ -1,4 +1,4 @@
-//! WinView ToolのWindows非依存コア。
+//! WinMatoのWindows非依存コア。
 //! OS固有処理・Tauri・CSVライブラリへの依存を持たない。
 
 #![forbid(unsafe_code)]
@@ -27,5 +27,5 @@ pub use provider::{
 
 /// コア層の初期化確認用。
 pub fn core_status() -> &'static str {
-    "WinView Core ready"
+    "WinMato Core ready"
 }

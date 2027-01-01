@@ -455,7 +455,7 @@ fn inventory_value(items: &[CollectedItem], id: &str) -> String {
 }
 
 pub fn export_status() -> &'static str {
-    "WinView CSV Export ready"
+    "WinMato CSV Export ready"
 }
 
 #[cfg(test)]

@@ -8,5 +8,5 @@ pub mod network;
 pub mod pc;
 
 pub fn collectors_status() -> &'static str {
-    "WinView Collectors ready"
+    "WinMato Collectors ready"
 }
