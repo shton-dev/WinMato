@@ -52,6 +52,8 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 2027-01-01: コミット dfbc8adba5df00193e6b7c93cf1ad95952407f3c の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53130692627) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53130692719) が成功。ライセンス検査候補は Rust 252件・npm 78件。全本文の法的レビューは未完了。
 
+[要確認8件の追加調査](third-party-license-review.md) を参照。上流の該当版、配布物への含有、必要な通知・ソース提供条件を確認する。
+
 ## WebView2
 
 現状の手動MSIX生成はWebView2を同梱しない。Windows 11ではEvergreen RuntimeがOSの一部として提供される。対象とするWindows 10・Server・管理環境では利用可能なランタイム、サポート範囲、起動時の挙動を別々に確認する。欠落環境の扱いは未決定。App Installer向け依存宣言をそのままStore対応とみなさない。自動ダウンロードや設定変更をアプリへ追加していない。

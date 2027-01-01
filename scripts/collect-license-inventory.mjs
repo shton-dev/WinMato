@@ -76,10 +76,49 @@ function inspectFiles(directory, declared = null) {
   return { installed: true, files, reviewRequired: files.length === 0 || files.some(file => file.status !== "read") };
 }
 
+// A normal-edge path is review evidence, not proof of linkage in the final EXE.
+const normalReachable = new Set();
+const normalPending = [...workspace];
+while (normalPending.length) {
+  const id = normalPending.pop();
+  if (normalReachable.has(id)) continue;
+  normalReachable.add(id);
+  const node = nodes.get(id);
+  if (!node) throw new Error("Missing Cargo resolution node");
+  for (const dep of node.deps) {
+    if (dep.dep_kinds.some(kind => kind.kind == null)) normalPending.push(dep.pkg);
+  }
+}
+function sourceRevision(pkg) {
+  const path = join(dirname(pkg.manifest_path), ".cargo_vcs_info.json");
+  if (!existsSync(path)) return null;
+  const info = lstatSync(path);
+  if (!info.isFile() || info.size > 64 * 1024) return null;
+  try {
+    const vcs = JSON.parse(readFileSync(path, "utf8"));
+    const sha = vcs.git?.sha1;
+    return typeof sha === "string" && /^[a-f0-9]{40}$/i.test(sha) ? sha : null;
+  } catch {
+    return null;
+  }
+}
+function upstreamRepository(pkg) {
+  try {
+    const url = new URL(pkg.repository);
+    if (url.protocol !== "https:" || url.hostname !== "github.com" ||
+        url.username || url.password || url.search || url.hash ||
+        !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/.test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch { return null; }
+}
+
 const rust = metadata.packages
   .filter(pkg => reachable.has(pkg.id) && !workspace.has(pkg.id))
   .map(pkg => ({
     name: pkg.name, version: pkg.version, license: pkg.license ?? null,
+    upstreamRepository: upstreamRepository(pkg), sourceRevision: sourceRevision(pkg),
+    normalEdgeReachable: normalReachable.has(pkg.id),
+    proceduralMacro: pkg.targets.some(target => target.kind.includes("proc-macro")),
     declaredLicenseFile: pkg.license_file ? basename(pkg.license_file) : null,
     candidateFiles: candidates(dirname(pkg.manifest_path)),
     evidence: inspectFiles(dirname(pkg.manifest_path), pkg.license_file ? relative(dirname(pkg.manifest_path), resolve(dirname(pkg.manifest_path), pkg.license_file)) : null),
@@ -112,7 +151,11 @@ const reviewItems = [
   ...rust.map(pkg => ({ ecosystem: "Rust", pkg })),
   ...npm.map(pkg => ({ ecosystem: "npm", pkg })),
 ].map(({ ecosystem, pkg }) => ({
-  ecosystem, name: pkg.name, version: pkg.version,
+  ecosystem, name: pkg.name, version: pkg.version, license: pkg.license,
+  ...(ecosystem === "Rust" ? {
+    upstreamRepository: pkg.upstreamRepository, sourceRevision: pkg.sourceRevision,
+    normalEdgeReachable: pkg.normalEdgeReachable, proceduralMacro: pkg.proceduralMacro,
+  } : { dev: pkg.dev, optional: pkg.optional }),
   reasons: reviewReasons(pkg, ecosystem),
 })).filter(item => item.reasons.length > 0);
 
