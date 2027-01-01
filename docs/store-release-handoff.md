@@ -1,12 +1,12 @@
 # WinMato Alpha 1 公開判定・引き継ぎ
 
-対象の動作検証済みコード: 2aa4c8c0aea07eadf4789a9010480d6528b03d7d
+対象の動作検証済みコード: e3e042ae21c759c3ab675bbd0823f90cc0ad5f59
 確認日: 2027-01-01
 
 ## 確認済みの証拠
 
-- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53138125367): check、msix、gui-tests の3ジョブ成功。
-- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53138125392): cargo-audit、npm-audit 成功。
+- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53152471808): check、msix、gui-tests の3ジョブ成功。
+- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53152471837): cargo-audit、npm-audit 成功。
 - 通知文書の草案生成、上流5ファイルとの照合、ハッシュ異常系、開発用・更新用・架空の提出候補MSIXのペイロード照合成功。
 - [以前の正式識別情報による生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) は 8ac32ce の時点で成功。現行コミットの正式識別情報との一致検証は未実施。成果物は保存せず削除した。
 

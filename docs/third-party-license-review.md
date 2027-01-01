@@ -101,4 +101,10 @@ mainのWindows CIに verify-webview2-sdk.ps1 を追加した。固定したcrate
 | LICENSE.txt | 1487 | `0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55` |
 | NOTICE.txt | 3894 | `106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90` |
 
-通知候補2ファイルを特定できた。既存の草案収集・SDK照合を利用し、正式通知文書には適用される原文を収録する。今回取得した成果物はハッシュのみであり、原文本文は取得できていない。ローカル環境からNuGet・crates.ioのダウンロードを再試行したがDNS解決失敗。ライセンス適合の承認は行っていない。新しい自動化・検証手順は追加しない。
+## e3e042a の配布範囲と原文照合
+
+公式NuGetから上記SDKを取得し、アーカイブと原文2件のSHA-256が上表と一致した。x64のDLL、インポートライブラリ、静的ライブラリはCargo展開物とバイト単位で一致。webview2-com-sysのMSVC用リンク指定は WebView2LoaderStatic。両原文は翻訳・省略せずローカルレビュー用草案に収録。実際の提出用EXEのリンク結果は未確認。
+
+Windows x64向け収集結果はRust 252件、npm 78件。Cargo.lockのMPL候補5件について、Cargoが取得した各 .crate のSHA-256はロック値と一致した。通常依存（proc macro除外）には option-ext のみが残る。dirs-sys 0.5.0 には extern crate 宣言があるが、OptionExt の使用箇所はUnix用の xdg_user_dirs モジュール。残る4件はビルド側の候補であり、生成物へのコード取り込みは別途判断する。[MPL 2.0 §§3.1–3.2](https://www.mozilla.org/en-US/MPL/2.0/) に従い、対象コードを実行形式で配布する場合は該当する変更を含むソースをMPLで提供し、受領者に入手方法とライセンスの取得先を知らせる。上流アーカイブの照合だけでは変更分の提供を保証できない。
+
+フロントエンドは @tauri-apps/api 2.13.0 の core から invoke を使用し、Vite出力をTauriが取り込む。開発用npm依存全体と配布コードを区別する。Tauriの generate_context!、generate_handler! 等の生成コード、最終EXEと同じRust版の標準ライブラリ通知、ネイティブリンク内容は正式候補で確定する。Cargo.tomlのMIT宣言に対応する権利者の許諾は未確認。正式通知は未発行。
