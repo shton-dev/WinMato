@@ -1,9 +1,16 @@
 # WinMato Alpha 1 公開判定・引き継ぎ
 
-対象の動作検証済みコード: e3e042ae21c759c3ab675bbd0823f90cc0ad5f59
-確認日: 2027-01-01
+**公開保留（2027-01-02）**　正式通知、提出用MSIX、実機受入、公開用窓口・適用日・URL、掲載画像、発行元の資格・承認が未確定。
 
-## 確認済みの証拠
+## 最新の検証範囲
+
+- main 313e525 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53232501604) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53232501561) は成功。開発用MSIX（SHA-256 `50219fdfa1e5b37a6da149aee91574eddc0f5588a16f610213a422a4fe93da3c`）はEXE、ロゴ3点、メタデータ3点。EXEは単体成果物と一致。LICENSE.txt と第三者通知は未同梱で提出不可。
+- PR #17 2b411f3 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53233645519) は check 成功、msix と gui-tests はPR条件でスキップ。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53233645514) 成功。LICENSE の改行をLFに固定。原本SHA-256は `36034ff95a96042fa36c9d9468969c582baf48724cc7073fb45564665a4f74de`。
+- LinuxのPowerShellで引数14ケース成功。mainの開発用MSIXを使った検証では原本欠落を拒否。内容を検証用ZIPに複製し、原本追加時・模擬通知併用時は成功、同じ長さの改変は拒否。ブロックマップを再生成していない試験用ZIPであり、インストール用ではない。
+- LinuxにWindows SDKのMakeAppxがなく、Actions手動実行はHTTP 403。Store検証はmain限定。#17 統合後に同一コミットの全ジョブ、正式識別情報、承認済み通知付きパッケージを[既存手順](store-release-verification.md)で再確認する。署名・実機・認定は別工程。
+- [第三者調査](third-party-license-review.md) のローカルレビュー草案（SHA-256 `371b410a57f3da21736ac6dbb843ab2811e7ac2e28cc6d90f8ea01882f4c4126`）は配布禁止。PR #14 の掲載文・ポリシーをCSVの既定範囲、台帳ファイル名、許可解除、外部送信の説明と照合。公開情報は未承認のまま。
+
+## 過去の証拠（e3e042a）
 
 - [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53152471808): check、msix、gui-tests の3ジョブ成功。
 - [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53152471837): cargo-audit、npm-audit 成功。
@@ -17,7 +24,7 @@
 | 残る工程 | 完了条件 |
 |---|---|
 | 第三者ライセンス | 実際の配布内容と必要な本文・著作権表示・ソース提供条件を確認し、正式通知文書を確定する |
-| 自身のライセンス | 権利者がCargoのMIT宣言と実際の利用許諾を照合して確定する |
+| 自身のライセンス（完了） | MIT採用と著作権者表記 shton-dev の承認を受け、[LICENSE](../LICENSE) とREADMEをPR #16で追加。第三者の条件は別途確認する |
 | プライバシー・サポート | 権利者が公開用窓口と適用日を承認し、匿名アクセス可能なHTTPSの正式文書を確認する |
 | アカウント・公開権限 | 契約資格・年齢要件をMicrosoftと必要に応じ保護者に確認し、権限のある発行元が担当する |
 | 正式MSIX | 上記ライセンス確定後、同一コードの全CI成功を確認し、正式識別情報・通知文書で生成、元ファイルと照合、非公開保管する |
@@ -89,3 +96,7 @@
 96b1a9e の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53151638006) は check 成功、確認時点でmsix・gui-tests 実行中。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53151637923) は2ジョブ成功。WebView2 SDK 1.0.3800.47のx64ローダー3件の一致を確認し、LICENSE.txtとNOTICE.txtのハッシュを[ライセンス調査](third-party-license-review.md)に記録した。正式通知文書の原文・配布範囲の確認は未完了。
 
 [Store掲載情報](store-submission.md) に転記用の概要・リリースノート・機能説明・審査用情報を整理した。Microsoftの[公開準備チェックリスト](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist) と[提出手順](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission)を照合した。正式ポリシーURL、実際のスクリーンショット、正式MSIX、実機受入、発行元の契約資格・権限は未確定。既存の手順を使用し、同種の検証スクリプトや工程は増やさない。
+
+## MIT確定・提出手順更新（2027-01-02）
+
+7b3ff16623a02e892278b8645d225aadaf0e75fb の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53222418967) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53222418911) は成功。PR #15で正式提出候補の生成手順を修正し、PR #16でMIT LICENSEとREADMEを整備した。第三者通知文書、正式MSIX、実機受入、公開用窓口、掲載素材、公開権限は未確定。公開判定は未承認のままとする。

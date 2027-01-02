@@ -4,6 +4,10 @@
 
 2027-01-01: main の実装コミット 8ac32ce790d3999e57455dfd9dc56487ac82df51 で [通常CI](https://github.com/shton-dev/WinMato/actions/runs/53126719388)・[依存関係監査](https://github.com/shton-dev/WinMato/actions/runs/53126719452) に成功し、[Store生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) も成功した。正式パッケージは公開リポジトリでアップロードせず削除した。以降の変更は再検証が必要。
 
+## PR #17 適用後のペイロード確認
+
+提出候補は EXE、ロゴ3点、ルートの LICENSE.txt（リポジトリの LICENSE と同一）、承認済み THIRD-PARTY-NOTICES.txt を必要とする。下記の既存検証コマンドは各ファイルのサイズとSHA-256を比較する。別途 [MakeAppx unpack](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool) 等で内容一覧を確認し、想定外のファイル、マニフェストの識別情報・権限も確認する。既存検証は任意の追加ファイルをすべて拒否するものではない。Store package validation は main 限定で、通知付き提出候補を生成しない。
+
 ## 正式MSIXの取得
 
 公開リポジトリのStore検証ワークフローは、識別情報を含むパッケージの保存を行わない。取得には承認済みのWindows x64開発環境で、全CIが成功したコミットから生成する方式を採用する。Windows SDK（MakeAppx）、Rust、Node.jsおよびWebView2が必要。既存CIのEXEを使う場合は同一コミットのアイコンとSHA-256を照合する。以下はソースからの生成手順。実際の識別情報をコマンド履歴・リポジトリ・公開ログに残さない。
@@ -14,21 +18,22 @@ npm run tauri -- icon assets/branding/icon.svg
 npm run tauri -- build --no-bundle -- --locked
 ```
 
-各コマンドの成功を確認した後、PowerShellで以下を実行する。Partner Centerの値を手元で照合する。初回バージョンは例であり、既存提出版がある場合はその版と照合する。
+各コマンドの成功を確認し、第三者ライセンスの正式通知文書を権限のある担当者が確定した後、PowerShellで以下を実行する。Partner Centerの値を手元で照合する。既存提出版がある場合はその版と照合する。未承認の通知草案を使用しない。
 
 ```powershell
 $name = Read-Host 'Package Identity Name'
 $publisher = Read-Host 'Publisher (CN=...)'
 $display = Read-Host 'Publisher Display Name'
 $version = Read-Host 'Store package version (four parts)'
+$noticePath = Read-Host 'Reviewed THIRD-PARTY-NOTICES.txt path'
 try {
-    ./scripts/build-msix.ps1 -Store -PackageName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName 'WinMato' -StoreVersion $version
+    ./scripts/build-msix.ps1 -Store -SubmissionCandidate -ThirdPartyNotices $noticePath -PackageName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName 'WinMato' -StoreVersion $version
 } finally {
     Remove-Variable name,publisher,display,version -ErrorAction SilentlyContinue
 }
 ```
 
-出力は target/msix/WinMato-store.msix。認証情報ではない識別子も完成したパッケージに含まれる。非公開の保管場所で管理し、提出はアカウントの契約・年齢要件と権限を確認してから実施する。自動提出はしない。
+出力は target/msix/WinMato-submission-candidate.msix。`-Store` のみで生成する WinMato-store.msix は識別情報による生成検証用であり、正式提出に使用しない。認証情報ではない識別子も完成したパッケージに含まれる。非公開の保管場所で管理し、提出はアカウントの契約・年齢要件と権限を確認してから実施する。自動提出はしない。
 
 ### パッケージの内容検証
 
@@ -58,7 +63,7 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 新規の target/release-review/license-texts-* に、確認用の原文コピー（番号付きファイル）と index.json を生成する。実際のファイルとパッケージ名・バージョン・SHA-256の対応はindex.jsonで確認する。通常の公開成果物には本文を含めない。mainのCIでは一時的に本文収集・草案生成を実行し、検査後に専用ディレクトリを削除する。その後に通常のJSON集計を再生成する。未インストール・欠落・範囲外のファイルやライセンス式、ネイティブ部品、標準ライブラリ等は別途確認する。
 
-権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記のMSIX生成コマンドへ `-SubmissionCandidate -ThirdPartyNotices $noticePath`（確認済みファイルのパス）を追加する。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
+権利者が実際の配布物について必要なライセンス本文・著作権表示を確認し、提出用の THIRD-PARTY-NOTICES.txt を作成した場合は、上記の正式MSIX生成コマンドを使用する（`-SubmissionCandidate -ThirdPartyNotices $noticePath` は必須）。パッケージのルートに文書を同梱し、既定の出力先を target/msix/WinMato-submission-candidate.msix とする。提出候補モードは通知文書の欠落・空ファイル等を拒否するが、内容の法的適合性や承認の有無を自動判定するものではない。通常のStore生成検証の出力は提出に使わない。CIでは架空の識別情報・通知文書を使い、提出候補モードを検証する。
 
 公開CIのJSONの reviewItems と、ログの License review item から個別の要確認項目を確認できる。未インストールだけの項目はJSONに残し、ログには列挙しない。パッケージの実際の配布有無・ライセンス条件は別途判断する。
 

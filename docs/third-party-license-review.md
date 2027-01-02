@@ -107,4 +107,13 @@ mainのWindows CIに verify-webview2-sdk.ps1 を追加した。固定したcrate
 
 Windows x64向け収集結果はRust 252件、npm 78件。Cargo.lockのMPL候補5件について、Cargoが取得した各 .crate のSHA-256はロック値と一致した。通常依存（proc macro除外）には option-ext のみが残る。dirs-sys 0.5.0 には extern crate 宣言があるが、OptionExt の使用箇所はUnix用の xdg_user_dirs モジュール。残る4件はビルド側の候補であり、生成物へのコード取り込みは別途判断する。[MPL 2.0 §§3.1–3.2](https://www.mozilla.org/en-US/MPL/2.0/) に従い、対象コードを実行形式で配布する場合は該当する変更を含むソースをMPLで提供し、受領者に入手方法とライセンスの取得先を知らせる。上流アーカイブの照合だけでは変更分の提供を保証できない。
 
-フロントエンドは @tauri-apps/api 2.13.0 の core から invoke を使用し、Vite出力をTauriが取り込む。開発用npm依存全体と配布コードを区別する。Tauriの generate_context!、generate_handler! 等の生成コード、最終EXEと同じRust版の標準ライブラリ通知、ネイティブリンク内容は正式候補で確定する。Cargo.tomlのMIT宣言に対応する権利者の許諾は未確認。正式通知は未発行。
+フロントエンドは @tauri-apps/api 2.13.0 の core から invoke を使用し、Vite出力をTauriが取り込む。開発用npm依存全体と配布コードを区別する。Tauriの generate_context!、generate_handler! 等の生成コード、最終EXEと同じRust版の標準ライブラリ通知、ネイティブリンク内容は正式候補で確定する。WinMato自身のMITはその後PR #16で確定した。正式通知は未発行。
+
+## 2027-01-02　main 313e525 と PR #17 の再検証
+
+- Cargo.lock（SHA-256 `b22041015a468489a7c99f43af90a49eb93a9bdc3b8680f95c575f0996e0e9ef`）全403件中、内部5件を除く398件で宣言を確認し、取得アーカイブのSHA-256が一致。Windows向け既存収集対象は252件。package-lock.json（`36268a511f0cea75c7e727c5bdde1690efd356b7ea055433dda6592303bc31d1`）は78件に宣言あり。Windows x64向けに18件を展開し、60件は未インストール。PR #17 の [Windows集計](https://github.com/shton-dev/WinMato/actions/runs/53232714031) と原文ハッシュ・通常依存候補は一致。Linuxホストとのビルド依存の差は vswhom、vswhom-sys、winreg。監査ではWindows側を優先する。
+- MPL対象は cssparser 0.38.0、cssparser-macros 0.7.1、dtoa-short 0.3.5、option-ext 0.2.0、selectors 0.41.0。上記版別記録および草案の参照先に対応する各アーカイブと展開ファイルを全件比較し差異なし。追加はCargoの .cargo-ok のみ。各ソースをレビュー用に保存した。公開時に改変・生成コードの取り込みを再確認し、対象ソースの取得経路を維持する。レビュー用保存だけでは受領者への提供は完了しない。
+- 公式[NuGet](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47) を再取得。既存PowerShellでx64の3ファイルを照合し、上表の原文2件をSHA-256確認後に草案に追補した。バイナリ再配布時の著作権表示・条件・免責条項の再掲、名称による無断推奨禁止に注意。SDK署名は未検証。
+- main 開発用EXEのPE通常インポートに WebView2Loader.dll はなく、静的指定と整合する。リンクマップによる採用オブジェクトの確定は未実施。EXE中の std・alloc のソースパスにある rustc リビジョンは 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25。対応する公式 Rust 1.101.0 の COPYRIGHT-library.html と licenses をレビュー資料に保存。標準ライブラリの個別条件を含め正式ビルド時に再照合する。
+- npm run build の JS（SHA-256 `0bf7f255bc9e6d2b3e9fa00ae41e4f8a32ae6a583ec444cccef007054ad90f5a`）とCSS（`50583525a719d8d2be8109186ad49e9acd8f9a17d3d33a5c1f30c5de18f278d9`）はEXE内のBrotli展開結果と一致。Viteの出力モジュールには modulepreload polyfill、@tauri-apps/api の core と内包 tslib がある。最小化後の tslib 残存範囲は未確定のため原文ヘッダーを草案に追補。CLI・esbuildのWindows用バイナリは独立ファイルとしてMSIXに存在しない。
+- 既存収集で465ファイル、固定上流5ファイルを照合。草案生成と改変拒否試験に成功。原文候補なしのRust 6件とnpm 2件は上流本文・配布範囲に基づく判断が必要。brotli、dpi、unicode-ident の AND 条件にも注意。[Cargo公式](https://doc.rust-lang.org/cargo/commands/cargo-tree.html)の説明どおり依存グラフだけでは最終構成を確定できない。生成コード、ネイティブ部品、標準ライブラリを含め正式通知は未承認。
