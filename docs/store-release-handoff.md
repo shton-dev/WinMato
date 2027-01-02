@@ -1,12 +1,19 @@
 # WinMato Alpha 1 公開判定・引き継ぎ
 
-対象の動作検証済みコード: 2aa4c8c0aea07eadf4789a9010480d6528b03d7d
-確認日: 2027-01-01
+**公開保留（2027-01-02）**　正式通知、提出用MSIX、実機受入、公開用窓口・適用日・URL、掲載画像、発行元の資格・承認が未確定。
 
-## 確認済みの証拠
+## 最新の検証範囲
 
-- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53138125367): check、msix、gui-tests の3ジョブ成功。
-- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53138125392): cargo-audit、npm-audit 成功。
+- main 313e525 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53232501604) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53232501561) は成功。開発用MSIX（SHA-256 `50219fdfa1e5b37a6da149aee91574eddc0f5588a16f610213a422a4fe93da3c`）はEXE、ロゴ3点、メタデータ3点。EXEは単体成果物と一致。LICENSE.txt と第三者通知は未同梱で提出不可。
+- PR #17 2b411f3 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53233645519) は check 成功、msix と gui-tests はPR条件でスキップ。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53233645514) 成功。LICENSE の改行をLFに固定。原本SHA-256は `36034ff95a96042fa36c9d9468969c582baf48724cc7073fb45564665a4f74de`。
+- LinuxのPowerShellで引数14ケース成功。mainの開発用MSIXを使った検証では原本欠落を拒否。内容を検証用ZIPに複製し、原本追加時・模擬通知併用時は成功、同じ長さの改変は拒否。ブロックマップを再生成していない試験用ZIPであり、インストール用ではない。
+- LinuxにWindows SDKのMakeAppxがなく、Actions手動実行はHTTP 403。Store検証はmain限定。#17 統合後に同一コミットの全ジョブ、正式識別情報、承認済み通知付きパッケージを[既存手順](store-release-verification.md)で再確認する。署名・実機・認定は別工程。
+- [第三者調査](third-party-license-review.md) のローカルレビュー草案（SHA-256 `371b410a57f3da21736ac6dbb843ab2811e7ac2e28cc6d90f8ea01882f4c4126`）は配布禁止。PR #14 の掲載文・ポリシーをCSVの既定範囲、台帳ファイル名、許可解除、外部送信の説明と照合。公開情報は未承認のまま。
+
+## 過去の証拠（e3e042a）
+
+- [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53152471808): check、msix、gui-tests の3ジョブ成功。
+- [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53152471837): cargo-audit、npm-audit 成功。
 - 通知文書の草案生成、上流5ファイルとの照合、ハッシュ異常系、開発用・更新用・架空の提出候補MSIXのペイロード照合成功。
 - [以前の正式識別情報による生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) は 8ac32ce の時点で成功。現行コミットの正式識別情報との一致検証は未実施。成果物は保存せず削除した。
 

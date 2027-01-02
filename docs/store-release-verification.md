@@ -4,6 +4,10 @@
 
 2027-01-01: main の実装コミット 8ac32ce790d3999e57455dfd9dc56487ac82df51 で [通常CI](https://github.com/shton-dev/WinMato/actions/runs/53126719388)・[依存関係監査](https://github.com/shton-dev/WinMato/actions/runs/53126719452) に成功し、[Store生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) も成功した。正式パッケージは公開リポジトリでアップロードせず削除した。以降の変更は再検証が必要。
 
+## PR #17 適用後のペイロード確認
+
+提出候補は EXE、ロゴ3点、ルートの LICENSE.txt（リポジトリの LICENSE と同一）、承認済み THIRD-PARTY-NOTICES.txt を必要とする。下記の既存検証コマンドは各ファイルのサイズとSHA-256を比較する。別途 [MakeAppx unpack](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool) 等で内容一覧を確認し、想定外のファイル、マニフェストの識別情報・権限も確認する。既存検証は任意の追加ファイルをすべて拒否するものではない。Store package validation は main 限定で、通知付き提出候補を生成しない。
+
 ## 正式MSIXの取得
 
 公開リポジトリのStore検証ワークフローは、識別情報を含むパッケージの保存を行わない。取得には承認済みのWindows x64開発環境で、全CIが成功したコミットから生成する方式を採用する。Windows SDK（MakeAppx）、Rust、Node.jsおよびWebView2が必要。既存CIのEXEを使う場合は同一コミットのアイコンとSHA-256を照合する。以下はソースからの生成手順。実際の識別情報をコマンド履歴・リポジトリ・公開ログに残さない。

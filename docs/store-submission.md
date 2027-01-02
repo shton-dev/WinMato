@@ -20,19 +20,37 @@
 
 公開説明・機能欄・検索語・審査用説明は以下の文章を利用できる。実機未検証のOSや未実装のカテゴリを対応済みとして掲載しない。個人情報や実際のパッケージ識別情報をここに転記しない。
 
-## 日本語掲載文案
+## 日本語掲載文
 
-WinMatoは、Windows PCの構成情報を確認し、CSVに保存するローカル調査ツールです。PC情報、CPU、ネットワーク構成を個別または一括で調査できます。取得結果の検索や絞り込み、日本語CSV・詳細CSV・PC管理台帳CSVに対応します。一部のネットワーク情報は種類ごとの明示的な許可が必要です。Alpha版のため未対応項目や環境による取得制限があります。重要な判断ではWindows標準ツールと照合してください。
+PCの買い替えや管理台帳の更新に必要な情報を、WinMatoで確認できます。Windows PCのOS、メモリ、ストレージ、CPU、ネットワーク構成を調べ、結果を検索してCSVに保存できます。調査するのはアプリを起動したPCです。専用アカウントは必要ありません。
 
-機能欄候補: PC構成の確認、CPU情報、ネットワーク構成、検索・絞り込み、3種類のCSV、種類別取得許可。
+台帳を作るときは「一括調査」を実行し、「PC管理台帳CSV」を選んでください。取得済みの情報と入力した管理番号や設置場所などを、PC 1台につき1行にまとめます。特定の項目だけを共有したいときは、結果を絞り込み、日本語CSVまたは詳細CSVで「表示中の行のみ」を選べます。
 
-検索語候補: PC情報、システム情報、ハードウェア、CPU、ネットワーク、CSV、資産管理。
+IPアドレスやMACアドレスなどは、Networkタブで種類ごとに許可した場合に結果に含めます。保存済みのCSVにはPC名などが含まれることがあります。台帳のファイル名候補には会社名、使用者、PC名を使います。共有前に内容とファイル名をご確認ください。
 
-## 審査担当者向け説明案
+このAlpha版では、環境によって取得できない項目があります。重要な判断に使う場合はWindows標準ツールの表示と照合してください。
 
-The application is a packaged desktop utility built with Tauri and Rust. It uses local Windows APIs and WMI to read system configuration and native dialogs to obtain consent for selected network information and save CSV files. The runFullTrust capability is used to launch the packaged desktop executable and access these local desktop APIs. The app does not implement remote scanning, system configuration changes, telemetry or transmission of collected results to external services. No app-specific sign-in is required.
+### 機能
 
-確認手順: PC、CPU、Networkの調査、検索、CSV保存、Networkでの許可拒否・承認・解除、タブ移動後の許可リセット。実データを審査用画像や公開資料に転記しない。
+- PC情報、CPU、Networkを個別または一括で調査
+- 調査結果をキーワードや取得状態で絞り込み
+- 日本語CSV・詳細CSVで全件または表示中の行を保存
+- 全タブの取得結果からPC管理台帳CSVを作成
+- ネットワーク情報の取得許可を8種類ごとに管理
+
+検索語は「PC情報」「システム情報」「ハードウェア」「CPU」「ネットワーク」「CSV」「資産管理」。
+
+## 審査担当者向け説明
+
+WinMato 0.1.0-alpha.1 is a Japanese-language desktop utility for the local Windows x64 PC. No app account or test credentials are required. Use a test PC and a local folder. Results, suggested filenames and displayed paths can identify the device or user.
+
+1. Select PC情報 or CPU and press 調査開始. Press 一括調査 to collect all three categories. Search the results and select 日本語CSV or 詳細CSV（従来形式）. Choose 表示中の行のみ and press CSV保存. Save to a new filename. Existing files are protected against overwrite.
+2. Select PC管理台帳CSV and press CSV保存. Use synthetic inventory details. This format extracts fields from all collected results, regardless of the current filter.
+3. In Network, decline a request for address access. Run a Full collection and verify that address values remain hidden. Grant the same permission and collect again. Available values can now appear. Clear the checkbox to remove those results. Grant access again, switch to CPU and return to Network. Permissions should be cleared. Previously saved files remain unchanged.
+
+### runFullTrust
+
+WinMato uses runFullTrust to launch its packaged Tauri desktop executable. The Rust backend queries local WMI classes such as Win32_Processor and Win32_NetworkAdapter and calls Windows IP Helper APIs for network configuration. It uses native dialogs for consent and writes CSV files to user-selected paths. The app does not scan remote hosts, change system settings or send collected results to a server.
 
 ## 掲載画像の準備
 
@@ -49,7 +67,8 @@ The application is a packaged desktop utility built with Tauri and Rust. It uses
 - [ ] 実機受入試験とクリーン環境のWebView2依存確認
 - [ ] キーボード・スクリーンリーダー操作確認
 - [ ] 正式な識別情報とバージョンでStore用MSIXを生成
-- [ ] 第三者ライセンスの配布条件・通知文書・WinMato自身のライセンスを確定
+- [x] WinMato自身のMITライセンスを確定（PR #16）
+- [ ] 提出用MSIX内の LICENSE.txt を原本と照合し、第三者の配布条件と通知文書を確定
 - [ ] 提出候補モードで通知文書を同梱し、正式MSIXの内容を検証
 - [ ] 現行認定要件を確認し、利用可能なWACKで補助検査（非推奨・保守終了）
 - [ ] 掲載画像・ロゴの確認
@@ -81,4 +100,4 @@ The application is a packaged desktop utility built with Tauri and Rust. It uses
 
 ## 最新の公開判定
 
-[公開判定・引き継ぎ](store-release-handoff.md) を参照。コミット 267e4da の全5ジョブ成功を確認済み。96b1a9e ではビルド・監査・SDKローダー照合に成功、確認時点でMSIX・GUIジョブは実行中。正式な通知文書・パッケージ・掲載素材の確定は未完了。以前のテスト成功を新しい公開候補の成功として流用しない。
+[公開判定・引き継ぎ](store-release-handoff.md) を参照。Store用ワークフローは現在 `-Store` による識別情報の照合用であり、`-SubmissionCandidate` と `-ThirdPartyNotices` を指定していない。公開リポジトリではパッケージを保存しない。成功しても正式な提出物は残らない。
