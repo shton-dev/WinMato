@@ -46,6 +46,10 @@ try {
     assert.ok(mplSection.includes(JSON.stringify(name)), "MPL source record missing: " + name);
   }
   assert.ok(draft.includes("https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License"), "Version-specific SDK license missing");
+  const sdk = JSON.parse(draft.split("=== WEBVIEW2 SDK REVIEW ===")[1]
+    .split("=== UNRESOLVED REVIEW ITEMS ===")[0]);
+  assert.equal(sdk.noticeSha256["LICENSE.txt"], "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55");
+  assert.equal(sdk.noticeSha256["NOTICE.txt"], "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90");
   assert.equal(draft.match(/^=== Upstream .+ ===$/gm)?.length, 5, "Pinned upstream file sections missing");
 
   // A corrupted lock hash must fail before processing any texts.

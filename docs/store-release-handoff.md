@@ -2,7 +2,17 @@
 
 **公開保留（2027-01-02）**　正式通知、提出用MSIX、実機受入、公開用窓口・適用日・URL、掲載画像、発行元の資格・承認が未確定。
 
-## 最新の検証範囲
+## 最新の検証範囲（main 8dafa30）
+
+PR #14・#17 統合済み。[Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53234631999) の check・msix・gui-tests、[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53234631978) の cargo-audit・npm-audit が成功。
+
+開発用MSIX（SHA-256 `091a7473d6f3a95f11db9a16fdf3c4ac255adbc44b51c723e946ebd1b9b18d07`）を取得。既存検証で LICENSE.txt、ロゴ3点、同一CIのEXEと照合成功。ほかはメタデータ3点。第三者通知なしの開発用で提出不可。
+
+[原文候補なし8件の調査](third-party-license-review.md) は完了。非公開の最終レビュー候補 SHA-256 `deb08e7a7bb9791176116e0e9d71bcd1fe8f7c982ee4550f5c8d768ed29986fe`。権利者が配布対象・通知原文・対応ソースの提供方法を承認し、正式通知を別途確定する。識別表示だけの削除は禁止。
+
+[提出候補の生成手順](store-release-verification.md) に従い、Windows x64・Windows SDK・承認済み識別情報・版（先頭1以上、末尾0）・正式通知を使用する。Store検証ワークフローは識別情報の確認のみ。正式候補の生成・認定・実機試験・掲載素材・窓口と適用日・公開URL・発行元の資格確認は未完了。
+
+## 過去の検証範囲（統合前）
 
 - main 313e525 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53232501604) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53232501561) は成功。開発用MSIX（SHA-256 `50219fdfa1e5b37a6da149aee91574eddc0f5588a16f610213a422a4fe93da3c`）はEXE、ロゴ3点、メタデータ3点。EXEは単体成果物と一致。LICENSE.txt と第三者通知は未同梱で提出不可。
 - PR #17 2b411f3 の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53233645519) は check 成功、msix と gui-tests はPR条件でスキップ。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53233645514) 成功。LICENSE の改行をLFに固定。原本SHA-256は `36034ff95a96042fa36c9d9468969c582baf48724cc7073fb45564665a4f74de`。

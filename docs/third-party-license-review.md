@@ -117,3 +117,24 @@ Windows x64向け収集結果はRust 252件、npm 78件。Cargo.lockのMPL候補
 - main 開発用EXEのPE通常インポートに WebView2Loader.dll はなく、静的指定と整合する。リンクマップによる採用オブジェクトの確定は未実施。EXE中の std・alloc のソースパスにある rustc リビジョンは 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25。対応する公式 Rust 1.101.0 の COPYRIGHT-library.html と licenses をレビュー資料に保存。標準ライブラリの個別条件を含め正式ビルド時に再照合する。
 - npm run build の JS（SHA-256 `0bf7f255bc9e6d2b3e9fa00ae41e4f8a32ae6a583ec444cccef007054ad90f5a`）とCSS（`50583525a719d8d2be8109186ad49e9acd8f9a17d3d33a5c1f30c5de18f278d9`）はEXE内のBrotli展開結果と一致。Viteの出力モジュールには modulepreload polyfill、@tauri-apps/api の core と内包 tslib がある。最小化後の tslib 残存範囲は未確定のため原文ヘッダーを草案に追補。CLI・esbuildのWindows用バイナリは独立ファイルとしてMSIXに存在しない。
 - 既存収集で465ファイル、固定上流5ファイルを照合。草案生成と改変拒否試験に成功。原文候補なしのRust 6件とnpm 2件は上流本文・配布範囲に基づく判断が必要。brotli、dpi、unicode-ident の AND 条件にも注意。[Cargo公式](https://doc.rust-lang.org/cargo/commands/cargo-tree.html)の説明どおり依存グラフだけでは最終構成を確定できない。生成コード、ネイティブ部品、標準ライブラリを含め正式通知は未承認。
+
+## main 8dafa30 — 原文候補なし8件の調査結果
+
+[Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53234631999) の依存一覧とSDK照合JSONは前回の保存内容と一致。原文の探索は下記8件すべてで完了。自動収集の「候補なし」はパッケージ内での探索結果として残す。対応する上流リビジョンは上表と scripts/prepare-notices-draft.mjs に記載。
+
+| 対象 | 原文・根拠 | レビュー候補での扱い |
+|---|---|---|
+| alloc-stdlib 0.3.0 | Dropbox 0a81fd6 の LICENSE（BSD-3-Clause） | brotli 9.1.6 が HeapAlloc を再公開。通常依存として全文収録 |
+| selectors 0.41.0 | crate の lib.rs 冒頭と Cargo.toml で MPL-2.0 | ビルド側。MPL全文・元ソース・取得先を収録 |
+| tauri-plugin 2.8.1 | Tauri e8a7986 の LICENSE-MIT と LICENSE-APACHE-2.0 | ビルド側。生成物を考慮し両原文収録 |
+| webview2-com 0.39.1 | webview2-rs edc2caf の MIT | 通常依存。sys と共通の原文を収録 |
+| webview2-com-sys 0.39.1 | 同上。src/lib.rs から bindings.rs を取り込み | MITに加えてSDKの LICENSE.txt と NOTICE.txt を別途収録 |
+| webview2-com-macros 0.8.1 | webview2-rs dffa41a の MIT | コンパイル時にコールバック実装を生成。上流原文を収録 |
+| @esbuild/win32-x64 0.25.12 | npm親子とも gitHead 208f539。上流 v0.25.12 LICENSE.md と親のMIT原文のSHA-256一致 | esbuild と共通。ビルド用EXEの単体同梱なし |
+| @tauri-apps/cli-win32-x64-msvc 2.13.1 | 同版CLIがoptional依存として版を固定。親の gitHead は e8a7986、MIT・Apache両本文のGit blobは上記Tauri原文と一致 | CLIと共通。子のnpm情報にはgitHeadなし。ネイティブモジュールの単体同梱なし |
+
+npm親子4件の公式レジストリ integrity は package-lock.json と一致。開発用MSIX内のEXEから展開したJS・CSSは前節と同一。JSにViteのmodulepreload処理とTauri呼び出しがあり、台帳などの処理を含むアプリ側コードと一緒に埋め込まれる。tslibはビルド入力として原文ヘッダーも保存。Tauriの generate_context! と generate_handler! による資産・コマンド登録を確認し、EXEにも collect_category、set_network_permission、export_csv の文字列を確認。
+
+[Microsoftの静的リンク資料](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/static) と照合。MSVCの静的指定、通常インポートにローダーDLLなし、EXEとSDK静的ライブラリに共通する EmbeddedBrowserWebView.dll の探索パスやチャネル指定文字列から、静的ローダーを配布対象として扱う。WebView2 Runtime本体はMSIXに含まない。[Rustのリンク仕様](https://doc.rust-lang.org/reference/linkage.html) を参照。EXE内の core、alloc、std のソースパスは前節のrustcと一致。Rust 1.101.0 の COPYRIGHT-library.html の本文と付属ライセンスを候補に反映。全157通常依存候補の各関数や最適化後のマクロ展開の残存を証明するリンクマップはない。正式ビルドでツールチェーン・入力・リンク指定に差があれば再評価する。
+
+非公開の THIRD-PARTY-NOTICES-REVIEW.txt は既存収集465件を同一バイト列ごとに171本文へ整理し、固定上流5原文、SDK両原文、MPL全文・ソース案内、Rust資料を追加した。開発用依存も含むレビュー用。生成スクリプト単体の出力とは異なる。第三者原文中の著作権表示も含め公開範囲の承認前に配布しない。
