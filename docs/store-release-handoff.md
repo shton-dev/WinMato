@@ -17,7 +17,7 @@
 | 残る工程 | 完了条件 |
 |---|---|
 | 第三者ライセンス | 実際の配布内容と必要な本文・著作権表示・ソース提供条件を確認し、正式通知文書を確定する |
-| 自身のライセンス | 権利者がCargoのMIT宣言と実際の利用許諾を照合して確定する |
+| 自身のライセンス（完了） | MIT採用と著作権者表記 shton-dev の承認を受け、[LICENSE](../LICENSE) とREADMEをPR #16で追加。第三者の条件は別途確認する |
 | プライバシー・サポート | 権利者が公開用窓口と適用日を承認し、匿名アクセス可能なHTTPSの正式文書を確認する |
 | アカウント・公開権限 | 契約資格・年齢要件をMicrosoftと必要に応じ保護者に確認し、権限のある発行元が担当する |
 | 正式MSIX | 上記ライセンス確定後、同一コードの全CI成功を確認し、正式識別情報・通知文書で生成、元ファイルと照合、非公開保管する |
@@ -89,3 +89,7 @@
 96b1a9e の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53151638006) は check 成功、確認時点でmsix・gui-tests 実行中。[Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53151637923) は2ジョブ成功。WebView2 SDK 1.0.3800.47のx64ローダー3件の一致を確認し、LICENSE.txtとNOTICE.txtのハッシュを[ライセンス調査](third-party-license-review.md)に記録した。正式通知文書の原文・配布範囲の確認は未完了。
 
 [Store掲載情報](store-submission.md) に転記用の概要・リリースノート・機能説明・審査用情報を整理した。Microsoftの[公開準備チェックリスト](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist) と[提出手順](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission)を照合した。正式ポリシーURL、実際のスクリーンショット、正式MSIX、実機受入、発行元の契約資格・権限は未確定。既存の手順を使用し、同種の検証スクリプトや工程は増やさない。
+
+## MIT確定・提出手順更新（2027-01-02）
+
+7b3ff16623a02e892278b8645d225aadaf0e75fb の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53222418967) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53222418911) は成功。PR #15で正式提出候補の生成手順を修正し、PR #16でMIT LICENSEとREADMEを整備した。第三者通知文書、正式MSIX、実機受入、公開用窓口、掲載素材、公開権限は未確定。公開判定は未承認のままとする。
