@@ -79,6 +79,7 @@ $destination = [IO.Path]::GetFullPath($Output)
 try {
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
     Copy-Item $exe "$stage/winmato-app.exe"
+    Copy-Item -LiteralPath 'LICENSE' -Destination "$stage/LICENSE.txt"
     if ($null -ne $notice) {
         Copy-Item -LiteralPath $notice.FullName -Destination "$stage/THIRD-PARTY-NOTICES.txt"
     }
