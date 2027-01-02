@@ -7,6 +7,7 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $expected = [ordered]@{
     'winmato-app.exe' = $Executable
+    'LICENSE.txt' = 'LICENSE'
     'Assets/Logo44.png' = 'src-tauri/icons/Square44x44Logo.png'
     'Assets/Logo50.png' = 'src-tauri/icons/StoreLogo.png'
     'Assets/Logo150.png' = 'src-tauri/icons/Square150x150Logo.png'
@@ -44,4 +45,4 @@ try {
         if (-not $entries.ContainsKey($required)) { throw 'Required package metadata missing' }
     }
 } finally { $archive.Dispose() }
-Write-Host 'MSIX executable, branding assets and optional notice verified by SHA-256'
+Write-Host 'MSIX executable, MIT license, branding assets and optional notice verified by SHA-256'
