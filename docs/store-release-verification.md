@@ -4,7 +4,7 @@
 
 2027-01-01: main の実装コミット 8ac32ce790d3999e57455dfd9dc56487ac82df51 で [通常CI](https://github.com/shton-dev/WinMato/actions/runs/53126719388)・[依存関係監査](https://github.com/shton-dev/WinMato/actions/runs/53126719452) に成功し、[Store生成検証](https://github.com/shton-dev/WinMato/actions/runs/53128290389) も成功した。正式パッケージは公開リポジトリでアップロードせず削除した。以降の変更は再検証が必要。
 
-## PR #17 適用後のペイロード確認
+## PR #17 統合済みのペイロード確認
 
 提出候補は EXE、ロゴ3点、ルートの LICENSE.txt（リポジトリの LICENSE と同一）、承認済み THIRD-PARTY-NOTICES.txt を必要とする。下記の既存検証コマンドは各ファイルのサイズとSHA-256を比較する。別途 [MakeAppx unpack](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool) 等で内容一覧を確認し、想定外のファイル、マニフェストの識別情報・権限も確認する。既存検証は任意の追加ファイルをすべて拒否するものではない。Store package validation は main 限定で、通知付き提出候補を生成しない。
 
@@ -37,7 +37,7 @@ try {
 
 ### パッケージの内容検証
 
-build-msix.ps1 は生成直後に verify-msix-payload.ps1 を呼び出し、ZIP内の実行ファイル・3種類のロゴ・指定した通知文書のサイズとSHA-256を元ファイルと照合する。重複したエントリ、必要なMSIXメタデータの欠落も拒否する。不一致の場合は生成物を削除して失敗とする。Storeの署名・認定や全エントリの安全性を保証するものではない。正式提出候補は確認済みの通知文書を指定し、必要な配布条件の確認後に生成する。
+build-msix.ps1 は生成直後に verify-msix-payload.ps1 を呼び出し、ZIP内の実行ファイル・3種類のロゴ・LICENSE.txt・指定した通知文書のサイズとSHA-256を元ファイルと照合する。重複したエントリ、必要なMSIXメタデータの欠落も拒否する。不一致の場合は生成物を削除して失敗とする。Storeの署名・認定や全エントリの安全性を保証するものではない。正式提出候補は確認済みの通知文書を指定し、必要な配布条件の確認後に生成する。
 
 再確認時は次のコマンドを使用する（確認済みの通知文書と同じビルドのEXE・ロゴが必要）。
 
@@ -53,7 +53,7 @@ build-msix.ps1 は生成直後に verify-msix-payload.ps1 を呼び出し、ZIP�
 node scripts/collect-license-inventory.mjs
 ```
 
-CargoのWindows向け解決グラフ（normal/build候補）とnpmのロックファイル（開発・optional含む）を集計し、target/release-review/dependency-licenses.json に記録する。宣言されたライセンス式、候補ファイル名を確認するための資料であり、配布物の正確な構成表や著作権表示の代わりではない。実際のLICENSE/NOTICE本文、ネイティブライブラリ、Rust標準ライブラリなどを確認し、必要な表示・同梱を確定する。Cargo.tomlのworkspace licenseはMITだが、ルートLICENSEは確認できていない。権利者の承認を得て確定する。
+CargoのWindows向け解決グラフ（normal/build候補）とnpmのロックファイル（開発・optional含む）を集計し、target/release-review/dependency-licenses.json に記録する。宣言されたライセンス式、候補ファイル名を確認するための資料であり、配布物の正確な構成表や著作権表示の代わりではない。実際のLICENSE/NOTICE本文、ネイティブライブラリ、Rust標準ライブラリなどを確認し、必要な表示・同梱を確定する。WinMatoのMIT原文はルートLICENSE。8dafa30の開発用MSIXで同一内容を確認済み。
 
 ### 本文の収集と同梱（レビュー必須）
 
@@ -69,7 +69,7 @@ node scripts/collect-license-inventory.mjs --collect-texts
 
 2027-01-01: コミット dfbc8adba5df00193e6b7c93cf1ad95952407f3c の [Windows CI](https://github.com/shton-dev/WinMato/actions/runs/53130692627) と [Dependency Security](https://github.com/shton-dev/WinMato/actions/runs/53130692719) が成功。ライセンス検査候補は Rust 252件・npm 78件。全本文の法的レビューは未完了。
 
-[要確認8件の追加調査](third-party-license-review.md) を参照。上流の該当版、配布物への含有、必要な通知・ソース提供条件を確認する。
+[8件の原文対応表](third-party-license-review.md) を参照。正式ビルドの入力差分と通知・ソース提供条件の承認を記録する。
 
 ### 通知文書の草案作成
 

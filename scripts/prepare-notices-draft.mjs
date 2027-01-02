@@ -173,7 +173,13 @@ const sdk = {
   licensePage: "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License",
   upstreamSource: "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/crates/update-bindings/src/main.rs",
   upstreamBindingsRevision: "edc2caf886175ccaebe86078c9cfe1ae2a187328",
-  review: "Version identified from the upstream SDK update tool; NuGet license has BSD-style redistribution terms. Include the applicable complete notice after confirming the actual loader binary and any other terms. Binary equivalence and final linkage not yet verified."
+  evidence: "https://github.com/shton-dev/WinMato/actions/runs/53234631999",
+  sdkArchiveSha256: "56c9f26bdd07916a2d1949fb58a5c7e434dfa1173577dca879206050c4e718db",
+  noticeSha256: {
+    "LICENSE.txt": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+    "NOTICE.txt": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"
+  },
+  review: "At 8dafa30 the three x64 loader files in webview2-com-sys 0.39.1 matched the NuGet SDK. Both notice files were separately retrieved and verified against these hashes. MSVC requests WebView2LoaderStatic. Include both original texts and confirm linkage for the submission executable. This generator does not verify the SDK or embed those texts."
 };
 if (packages.get("webview2-com-sys@0.39.1")?.sourceRevision !== sdk.upstreamBindingsRevision) {
   throw new Error("WebView2 SDK source record changed; review required");
